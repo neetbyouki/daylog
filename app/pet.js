@@ -264,7 +264,7 @@ function petRoomHTML() {
       <div class="pr-bubble" aria-live="polite">${esc(petLine(st))}</div>
     </div>
     ${cards.join('')}
-    ${S.petQuiz ? petQuizHTML(st, name) : `${petQuizBtnHTML()}
+    ${S.petQuiz ? petQuizHTML(st, name) : `${petQuizBtnHTML()}${pwRoomHTML()}
     <div class="pr-tabs" role="tablist" aria-label="ペットの部屋"><button role="tab" data-act="petTab" data-arg="room" aria-selected="${S.petTab !== 'chat'}">ようす</button><button role="tab" data-act="petTab" data-arg="chat" aria-selected="${S.petTab === 'chat'}">おはなし</button></div>
     ${S.petTab === 'chat' ? petChatHTML(st, name) : `<div class="pr-meters">
       ${soft ? meter('元気', 1, '休む日', 'var(--rest)') : petAsleep() ? meter('元気', 1, 'ねている', 'var(--lav)') : meter('元気', st.energy / 100, String(st.energy), st.energy >= 40 ? 'var(--acc)' : 'var(--warn)')}
@@ -456,3 +456,124 @@ A.petEvoSeen = () => { S.pet.main = { ...petDoc(), evoSeen: true }; updDoc('pet/
 A.petTripSeen = () => { const p = petDoc(); if (!p || !p.trip) return; const trip = { ...p.trip, seen: true }; S.pet.main = { ...p, trip }; updDoc('pet/main', { trip }); render(); };
 A.petLetterRead = id => { const m = S.petmail[id]; if (!m) return; S.petmail[id] = { ...m, read: true, readAt: Date.now() }; updDoc('petmail/' + id, { read: true, readAt: Date.now() }); render(); };
 A.setPet = v => { patchSettings({ petHide: v === 'hide' }); };
+
+
+/* ── ペットと作業の約束（2026-12-06）：起きる理由と、作業を始めるきっかけ。データの形は core.js の pwOf のところ
+   ・作る：ペットの部屋（今日／明日）と、夜モードの「目標と約束」（明日）。1日1つまで
+   ・時刻の30分前から60分後まで、今日の画面でペットが待っている。「はじめる」で今のタイマーが動く
+   ・不調・休養の日は、ペットから「5分だけにする？」「今日はなしにする？」と聞く。なしは失敗にしない
+   ・言葉は決まった文から。叱らない・「頑張れ」と言わない */
+const PW_DONE_LINES = [
+  m => `${m}、となりにいられてうれしかった。`,
+  () => 'おわったね。いっしょの時間、ほしになったよ。',
+  () => 'おつかれさま。ちょっと伸びしよ。',
+  () => 'ぼく、そばで見てた。いい時間だった。',
+  m => `${m}ぶんのほし、ひとつ増えた。`,
+  () => 'いっしょにできたね。ぼく、うれしい。',
+];
+const PW_EARLY_LINES = [m => `${m}できた。ここまでで、ちゃんと守れたよ。`, () => 'とちゅうまででも、記録したらいっしょにやったうち。'];
+const PW_RUN_LINES = ['となりにいるよ。', '（しっぽをゆらして見てる）', 'ぼくはここでまるくなってる。', '（しずかにとなりにすわってる）'];
+function pwDoneLine(d, p, spentSec, early) {
+  const n = hash('pw' + d); const m = tmMin(spentSec);
+  if (early) return PW_EARLY_LINES[n % PW_EARLY_LINES.length](m);
+  if (p && p.short) return `${m}、いっしょにできたね。それで十分。`;
+  return PW_DONE_LINES[n % PW_DONE_LINES.length](m);
+}
+function pwWaitLine(d, p) {
+  if (p.short) return `今日は${p.short}分だけ。となりにいるね。`;
+  if (petSoft(d)) return '今日はしんどい日だね。5分だけにする？ なしにしてもいいよ。';
+  const L = [`${hm(p.at)}の約束、まってたよ。いっしょにやろ。`, `${p.what ? esc(p.what) + '、' : ''}${p.min}分。となりにすわってるね。`, 'そろそろ時間。はじめる？'];
+  return L[hash('pww' + d) % L.length];
+}
+// 今日の画面：ペットが待っている・作業中・まだ先（自分との約束の下に置く）
+function pwCardHTML(d) {
+  const ph = pwPhase(d); if (!ph) return '';
+  const p = pwOf(d); const st = petOn() ? petStats() : null; const name = st ? petName(st) : 'ペット';
+  const what = p.what ? `<span class="pw-what">${esc(p.what)}</span>` : '';
+  const len = `${pwDurMin(p)}分${p.short ? `<span class="faint">（もとは${p.min}分）</span>` : ''}`;
+  if (ph === 'soon') return `<button class="pw-soon" data-act="petOpen" aria-label="${hm(p.at)}から${pwDurMin(p)}分、${esc(name)}と作業する約束。押すとペットの部屋へ">${lu('heart', 14)}<span class="mono">${hm(p.at)}</span><span>${esc(name)}と作業 ${pwDurMin(p)}分</span>${p.what ? `<span class="pw-what">${esc(p.what)}</span>` : ''}</button>`;
+  if (ph === 'run') {
+    const mine = TM.pw === d && (TM.state === 'run' || TM.state === 'pause' || TM.state === 'done');
+    return `<section class="pw-card run" aria-label="${esc(name)}と作業中">${st ? `<span class="pw-pet">${petBodyHTML(st, 48)}</span>` : ''}<div class="pw-main"><div class="pw-say">作業中。${esc(name)}がとなりにいる。</div><div class="pw-meta">${what}<span>${len}</span></div></div>${mine ? `<button class="btn sm" data-act="timerOpen">タイマー</button>` : ''}</section>`;
+  }
+  const soft = petSoft(d) && !p.short;
+  return `<section class="pw-card wait${soft ? ' soft' : ''}" aria-label="${esc(name)}が作業の約束で待っている">${st ? `<button class="pw-pet" data-act="petOpen" aria-label="ペットの部屋へ">${petBodyHTML(st, 56)}</button>` : ''}<div class="pw-main"><div class="pw-say">${pwWaitLine(d, p)}</div><div class="pw-meta"><span class="mono">${hm(p.at)}</span><span>${len}</span>${what}</div>
+    <div class="pw-acts">${soft ? `<button class="btn sm" data-act="pwShort" data-arg="${d}">5分だけにする</button><button class="btn ghost sm" data-act="pwSkip" data-arg="${d}">今日はなし</button>` : ''}<button class="btn primary sm" data-act="pwStart" data-arg="${d}">${lu('play', 14)}はじめる</button></div></div></section>`;
+}
+// タイマーの画面：作業中はペットが横に。終わったら一言
+function pwTimerPetHTML() {
+  if (!petOn()) return '';
+  const st = petStats(); const p = pwOf(TM.pw);
+  const line = TM.state === 'done' ? (TM.logged && p && p.say ? p.say : TM.early ? 'ここまでの分、記録に残す？' : '') : PW_RUN_LINES[Math.floor(Date.now() / 120000) % PW_RUN_LINES.length];
+  return `<div class="pw-tm"><span class="pw-tm-pet">${petBodyHTML(st, 52)}</span>${line ? `<span class="pw-tm-say">${esc(line)}</span>` : ''}</div>`;
+}
+// 作る：ペットの部屋と夜モードで同じ形。S.pwForm = { d, min, where }
+function pwDefaultTime(d) {
+  if (d === today()) { const t = Date.now() + 15 * 6e4; const q = Math.ceil(t / (15 * 6e4)) * 15 * 6e4; return hm(q); }
+  return clockFromMin(hmToMin(S.settings.wakeTime || '10:00') - 360 + 30);
+}
+function pwFormHTML(d, where, fixedDay) {
+  const f = S.pwForm && S.pwForm.d === d && S.pwForm.where === where ? S.pwForm : { d, min: 25, where };
+  const t = draft('pw-time', pwDefaultTime(d));
+  const dayBtns = fixedDay ? '' : `<div class="seg pw-seg" role="group" aria-label="日">${[[today(), '今日'], [addDays(today(), 1), '明日']].map(([v, l]) => `<button data-act="pwFormDay" data-arg="${v}" aria-pressed="${d === v}">${l}</button>`).join('')}</div>`;
+  return `<div class="pw-form" id="pw-form">${dayBtns}
+    <div class="pw-row"><label class="pw-f">始める<input class="field" type="time" id="pw-time" data-draft value="${esc(t)}"></label>
+    <div class="seg pw-seg" role="group" aria-label="長さ">${PW_MINS.map(m => `<button data-act="pwFormMin" data-arg="${d}|${where}|${m}" aria-pressed="${f.min === m}">${m}分</button>`).join('')}</div></div>
+    <input class="field pw-whatin" id="pw-what" data-draft maxlength="40" placeholder="やること（なくてもいい）" value="${esc(draft('pw-what', ''))}" data-enter="pwSave" data-arg="${d}|${where}" autocomplete="off">
+    <div class="row pw-row2">${where === 'pet' ? '<button class="btn ghost sm" data-act="pwFormClose">やめる</button>' : ''}<span class="spacer"></span><button class="btn primary sm" data-act="pwSave" data-arg="${d}|${where}">約束する</button></div></div>`;
+}
+const pwShortText = p => `${dayLabel(logicalDate(p.at))} ${hm(p.at)}から${pwDurMin(p)}分${p.what ? '・' + esc(p.what) : ''}`;
+function pwPlacedHTML(d) {
+  const p = pwOf(d); if (!p || p.state === 'skip') return '';
+  const kept = pwKept(d); const can = p.state === 'wait';
+  return `<div class="pw-placed">${lu('heart', 14)}<span>${pwShortText(p)}</span>${kept ? '<span class="pw-ok">守れた</span>' : ''}${can ? `<button class="link" data-act="pwDelete" data-arg="${d}" aria-label="この約束を消す">消す</button>` : ''}</div>`;
+}
+// ペットの部屋の「作業の約束」
+function pwRoomHTML() {
+  const t = today(), tm = addDays(t, 1);
+  const placed = [t, tm].map(pwPlacedHTML).join('');
+  const form = S.pwForm && S.pwForm.where === 'pet' ? pwFormHTML(S.pwForm.d, 'pet', false) : '';
+  const free = [t, tm].some(d => !pwOf(d) || pwOf(d).state === 'skip');
+  return `<div class="pw-room"><div class="pr-h">いっしょに作業する約束<span>決めた時間にペットが待っている</span></div>${placed}${form || (free ? `<button class="btn sm pw-new" data-act="pwFormOpen">${lu('plus', 14)}約束をつくる</button>` : '')}</div>`;
+}
+// 夜モードの「目標と約束」：明日の作業の約束
+function pwNightHTML(d) {
+  const p = pwOf(d);
+  if (p && p.state !== 'skip') return pwPlacedHTML(d);
+  return pwFormHTML(d, 'night', true);
+}
+A.pwFormOpen = () => { const t = today(); const d = pwOf(t) && pwOf(t).state !== 'skip' ? addDays(t, 1) : t; S.pwForm = { d, min: 25, where: 'pet' }; delete S.drafts['pw-time']; delete S.drafts['pw-what']; render(); };
+A.pwFormClose = () => { S.pwForm = null; render(); };
+A.pwFormDay = d => { S.pwForm = { ...(S.pwForm || { min: 25, where: 'pet' }), d }; delete S.drafts['pw-time']; render(); };
+A.pwFormMin = arg => { const [d, where, m] = String(arg).split('|'); S.pwForm = { ...(S.pwForm && S.pwForm.d === d && S.pwForm.where === where ? S.pwForm : {}), d, where, min: Number(m) }; render(); };
+A.pwSave = arg => {
+  const [d, where] = String(arg).split('|');
+  const cur = pwOf(d); if (cur && cur.state !== 'skip') { toast('その日はもう約束がある。'); return; }
+  const f = S.pwForm && S.pwForm.d === d && S.pwForm.where === where ? S.pwForm : { min: 25 };
+  const time = String(draft('pw-time', pwDefaultTime(d)));
+  if (!/^\d{2}:\d{2}$/.test(time)) { shake($('#pw-time')); return; }
+  const at = slotDate(d, time).getTime();
+  if (at < Date.now() - 6e4) { shake($('#pw-time')); toast('その時刻はもう過ぎている。'); return; }
+  const what = String(draft('pw-what', '')).trim().slice(0, 40);
+  patchDay(d, { pw: { id: uid(), at, min: PW_MINS.includes(f.min) ? f.min : 25, what, madeAt: Date.now(), from: where === 'night' ? 'night' : 'pet', state: 'wait' } });
+  S.pwForm = null; delete S.drafts['pw-time']; delete S.drafts['pw-what'];
+  toast(`${hm(at)}に待ってるね。`);
+};
+A.pwDelete = d => { const p = pwOf(d); if (!p || p.state !== 'wait') return; patchDay(d, { pw: null }); };
+A.pwShort = d => { const p = pwOf(d); if (!p || p.state !== 'wait') return; patchDay(d, { pw: { ...p, short: 5 } }); };
+// 今日はなし：失敗ではない。責める言葉も、守れなかった印も出さない
+A.pwSkip = d => { const p = pwOf(d); if (!p || p.state !== 'wait') return; patchDay(d, { pw: { ...p, state: 'skip', skipAt: Date.now() } }); toast('わかった。今日はなし。また明日ね。'); };
+A.pwStart = d => {
+  const p = pwOf(d); if (!p || p.state !== 'wait') return;
+  if (TM.state === 'run' || TM.state === 'pause') { toast('タイマーが動いている。止めてからはじめてね。'); return; }
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !tmAudio) tmAudio = new AC(); if (tmAudio && tmAudio.state === 'suspended') tmAudio.resume(); } catch (_) {}
+  const dur = pwDurMin(p) * 60;
+  Object.assign(TM, { state: 'run', dur, purpose: pwPurpose(p), endAt: Date.now() + dur * 1000, left: 0, spent: 0, early: false, logged: false, pw: d });
+  patchDay(d, { pw: { ...p, state: 'run', startAt: Date.now() } });
+  S.petOpen = false; S.timerOpen = true; tmSave(); tmRun(); render();
+};
+// 記録に残したとき（タイマーの ✓／最後まで終わったときの自動）。守れた
+function pwLogged(d, entryId, spentSec, early) {
+  const p = pwOf(d); if (!p) return;
+  patchDay(d, { pw: { ...p, state: 'done', doneAt: Date.now(), spent: Math.round(spentSec), entryId, say: pwDoneLine(d, p, spentSec, early) } });
+}

@@ -990,6 +990,35 @@ html[data-motion="calm"] .pet-gain{opacity:0}
 .pq-go-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--gold) 22%,transparent);color:var(--gold);font-size:16px}
 .pq-go-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.pq-go-t b{font-size:15px}.pq-go-t span{font-size:12px;color:var(--fg-3)}
 .pq-go-n{flex:none;color:var(--fg-3);font-size:14px}
+/* ペットと作業の約束（pw-）：今日の画面のカード・ペットの部屋・夜モード・タイマーの横のペット */
+.pw-card{--pw:#f2a7c3;display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--pw) 42%,var(--line));background:color-mix(in srgb,var(--pw) 8%,var(--panel))}
+.pw-card.soft{--pw:#b8a7ff}
+.pw-card.run{border-color:var(--line);background:var(--panel)}
+.pw-pet{flex:none;display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer;color:inherit}
+.pw-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pw-say{font-size:14px;line-height:1.55;color:var(--fg);overflow-wrap:anywhere}
+.pw-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:12px;color:var(--fg-3)}
+.pw-what{color:var(--fg-2);overflow-wrap:anywhere}
+.pw-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px}
+.pw-acts .lu{margin-right:4px;vertical-align:-2px}
+.pw-soon{--pw:#f2a7c3;display:flex;align-items:center;gap:8px;max-width:100%;margin-top:8px;padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pw) 35%,var(--line));background:transparent;color:var(--fg-2);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.pw-soon .lu{color:var(--pw);flex:none}.pw-soon .pw-what{color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pw-room{margin-top:12px;padding:12px 16px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+.pw-placed{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--fg-2);padding:4px 0}
+.pw-placed .lu{color:#f2a7c3;flex:none}.pw-placed .link{margin-left:auto}
+.pw-ok{font-size:11.5px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,#f2a7c3 20%,transparent);color:#f2a7c3}
+.pw-new{margin-top:8px}.pw-new .lu{margin-right:4px;vertical-align:-2px}
+.pw-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.pw-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pw-f{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-3)}
+.pw-f .field{width:auto}
+.pw-whatin{width:100%}
+.pw-row2{gap:8px}
+.pw-tm{display:flex;align-items:center;gap:12px;max-width:min(92vw,420px);margin-top:-8px}
+.pw-tm-pet{flex:none}
+.pw-tm-say{font-size:13.5px;line-height:1.5;color:var(--fg-2);padding:8px 12px;border-radius:14px;background:color-mix(in srgb,#f2a7c3 10%,var(--panel));border:1px solid color-mix(in srgb,#f2a7c3 30%,var(--line))}
+.sd-line{display:inline-flex;align-items:baseline;gap:4px;color:var(--fg-2);font-size:13px}
+.sd-wait{font-size:12px;color:var(--fg-3);margin-top:4px}
 .pq{display:flex;flex-direction:column;gap:8px}
 .pq-head{display:flex;align-items:center;gap:8px}.pq-head b{flex:1;font-size:15px}
 .pq-dots{display:flex;gap:8px}.pq-dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--fg-3)}.pq-dots i.on{background:var(--gold);border-color:var(--gold)}.pq-dots i.skip{border-style:dashed}.pq-dots i.cur{box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 30%,transparent)}

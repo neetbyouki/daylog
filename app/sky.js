@@ -9,7 +9,7 @@ function skyView() {
   h += `<div class="crumbs"><button data-act="skyLevel" data-arg="universe" aria-current="${sk.level === 'universe'}">${sk.year}年の宇宙</button><span class="sep">${lu('chevron-right', 14)}</span><button data-act="skyLevel" data-arg="month" aria-current="${sk.level === 'month'}">${mm}月の銀河</button>${sk.level === 'day' ? `<span class="sep">${lu('chevron-right', 14)}</span><button aria-current="true">${shortLabel(sk.day)}の星座</button>` : ''}${sk.level === 'day' && sk.day === today() ? '' : `<span class="spacer"></span><button class="crumb-today" data-act="skyToday">今日へ</button>`}</div>`;
   // 銀河（galaxy.js）が使えるときはそれで描く。読み込み中・WebGLが使えない端末は、前からの描きかた
   h += `<div class="skybox">${galaxyOk() ? '<div id="gx-host" class="gx-host"></div>' : '<canvas id="sky" aria-label="星空。星をタップするとその記録が読める"></canvas>'}<div class="skynav"><button data-act="skyPrev" aria-label="前へ">${lu('chevron-left', 20)}</button><button data-act="skyNext" aria-label="次へ">${lu('chevron-right', 20)}</button></div>${petMiniHTML('sky')}</div>`;
-  h += `<div class="legend"><span><i style="--c:${STAR_C.diary}"></i>日記</span><span><i style="--c:${STAR_C.task}"></i>タスク</span><span><i style="--c:${STAR_C.gold}"></i>習慣・目標</span><span><i style="--c:${STAR_C.night}"></i>夜モード</span><span><i class="neb"></i>星雲</span>${info(sk.level === 'universe' ? '1年が12個の銀河。明るい銀河ほど記録が多い月。銀河をタップすると、その月の中へ進む。下の目盛りをなぞっても選べる。' : sk.level === 'month' ? '1か月が1つの渦巻銀河。腕の内側が月初、外側が月末で、点線の輪が10日・20日・30日の目安。星の集まりをタップすると、その日の星座へ進む。下の目盛りは日ごとの星の数（色はその日の体調）で、なぞると日を選べる。中心の金色は今月の目標の星座。星雲は不調・休養の日。横にドラッグすると銀河が回る。' : '星をタップすると、その時の記録が読める。線は記録した順で、数字はその時刻。下の目盛りをなぞると、ほかの日へ移れる。星雲は不調・休養の日。')}</div>`;
+  h += `<div class="legend"><span><i style="--c:${STAR_C.diary}"></i>日記</span><span><i style="--c:${STAR_C.task}"></i>タスク</span><span><i style="--c:${STAR_C.gold}"></i>習慣・目標</span><span><i style="--c:${STAR_C.night}"></i>夜モード</span><span><i style="--c:${STAR_C.pet}"></i>ペットと作業</span><span><i class="neb"></i>星雲</span>${info(sk.level === 'universe' ? '1年が12個の銀河。明るい銀河ほど記録が多い月。銀河をタップすると、その月の中へ進む。下の目盛りをなぞっても選べる。' : sk.level === 'month' ? '1か月が1つの渦巻銀河。腕の内側が月初、外側が月末で、点線の輪が10日・20日・30日の目安。星の集まりをタップすると、その日の星座へ進む。下の目盛りは日ごとの星の数（色はその日の体調）で、なぞると日を選べる。中心の金色は今月の目標の星座。星雲は不調・休養の日。横にドラッグすると銀河が回る。' : '星をタップすると、その時の記録が読める。線は記録した順で、数字はその時刻。下の目盛りをなぞると、ほかの日へ移れる。星雲は不調・休養の日。')}</div>`;
   if (sk.level === 'day') {
     const day = getDay(sk.day); const nm = day.close && day.close.name;
     h += `<div class="card" style="margin-top:12px"><div class="cname">${nm ? esc(nm) : `${shortLabel(sk.day)}の星座`}</div><div class="faint" style="font-size:12px">${dayLabel(sk.day)} · 星 ${starsForDay(sk.day).length} 個${isNebula(sk.day) ? ' · 星雲の日' : ''}</div>${day.close && day.close.comment ? `<div class="claude" style="margin-top:8px">${esc(day.close.comment)}</div>` : ''}</div>`;
@@ -243,11 +243,12 @@ function fitCanvas(cv, hRatio, maxH) {
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w, h };
 }
 function drawStar(ctx, x, y, k, small, boost = 1) {
-  const c = STAR_C[k]; const r = (k === 'night' ? 3.6 : k === 'gold' ? (small ? 1.7 : 2.4) : small ? 1.4 : 2) * boost;
+  const c = STAR_C[k]; const r = (k === 'night' ? 3.6 : k === 'gold' ? (small ? 1.7 : 2.4) : k === 'pet' ? 2.4 : small ? 1.4 : 2) * boost;
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
   g.addColorStop(0, c + 'cc'); g.addColorStop(0.25, c + '44'); g.addColorStop(1, c + '00');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  if (k === 'pet') { ctx.fillStyle = c + 'cc'; ctx.beginPath(); ctx.arc(x + r * 2.6, y - r * 1.6, r * 0.55, 0, Math.PI * 2); ctx.fill(); } // ペットと作業：となりに小さな星（いっしょにいた印）
   if (k === 'night') { ctx.strokeStyle = c + '99'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - r * 4, y); ctx.lineTo(x + r * 4, y); ctx.moveTo(x, y - r * 4); ctx.lineTo(x, y + r * 4); ctx.stroke(); }
 }
 function bgStars(ctx, w, h, seed, n = 160) { const R = rng(seed); for (let i = 0; i < n; i++) { const a = R() * 0.5 + 0.05; ctx.fillStyle = `rgba(243,239,226,${a * 0.6})`; ctx.fillRect(R() * w, R() * h, R() < 0.9 ? 1 : 1.6, R() < 0.9 ? 1 : 1.6); } }

@@ -63,6 +63,7 @@ function markLoaded(k) { S.loaded[k] = true; if (S.loadFailed) return; if (!S.re
 function onReady() {
   tmSync(); // 動いているタイマーがあれば、閉じていても終わりを知らせられるようにサーバーへ
   runDaily(); loadEvents(today()); syncPC();
+  pwAutoLog(); // 閉じている間にペットと作業のタイマーが終わっていたら、記録に残す
 }
 function runDaily() {
   const d = today(); if (S.dailyDone === d) return; S.dailyDone = d;

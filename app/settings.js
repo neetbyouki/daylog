@@ -30,6 +30,8 @@ async function pushPCConfig(force) {
     autoOpenBoot: !!st.autoOpenBoot, autoOpenGame: false, gameExes: st.gameExes || [],
     bedtime: day.bedtime ? day.bedtime.time : null, bedtimeDate: d,
     notify: !!st.bedtimeNotify && day.mode !== 'rest' && !closedAt(d), quiet: day.mode === 'rest' && !!st.restQuiet,
+    // 自動シャットダウン：変えた時刻と「今夜の分」も送る（0時以降のゆるい変更は、見張り役もその夜は無視する）
+    shutdown: sdSend(),
   };
   // 見張り役が使う項目が変わったときだけ送る
   const key = JSON.stringify(cfg);
@@ -41,6 +43,7 @@ async function pushPCConfig(force) {
   } catch (e) { S.pcCfgErr = (e && e.code) || 'error'; if (S.pcCfgErr === 'cancelled') S.pcCfgDeclined = true; }
   render();
 }
+function sdSend() { const c = S.settings.autoShutdown || {}; const b = sdBase(c); return { on: b.on, time: b.time, at: c.at || 0, night: c.night || null }; }
 let pcPushT = 0;
 function schedulePCPush() { clearTimeout(pcPushT); pcPushT = setTimeout(() => pushPCConfig(), 2500); }
 
@@ -55,6 +58,7 @@ function settingsView() {
   h += `<h2 class="sec"><span>朝と夜</span></h2><div class="card settings">
     ${pushItemHTML()}
     ${sw('bedtimeNotify', '就寝目安の通知')}
+    ${sdSettingsHTML()}
     <div class="item"><div class="l">参加型の曜日</div><div class="wd">${WD.map((w, i) => `<button data-act="craftDay" data-arg="${i}" aria-pressed="${(st.craftDays || []).includes(i)}">${w}</button>`).join('')}</div></div>
   </div>`;
   h += `<h2 class="sec"><span>続ける仕組み</span></h2><div class="card settings">
@@ -261,3 +265,23 @@ A.toggleCal = k => { patchSettings({ cals: { ...S.settings.cals, [k]: !(S.settin
 A.craftDay = i => { const n = Number(i); const cur = S.settings.craftDays || []; patchSettings({ craftDays: cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n].sort() }); };
 A.syncPC = () => syncPC();
 A.pushPC = async () => { await pushPCConfig(true); toast(S.pcCfgErr ? 'PCに送れなかった。' : 'PCに設定を送った。'); };
+
+
+/* ── PCの自動シャットダウン（2026-12-06）：オンオフと時刻。PCの見張り役が10分前・1分前に知らせてから終わらせる ── */
+function sdSettingsHTML() {
+  const c = S.settings.autoShutdown || {}; const b = sdBase(c); const eff = sdEffective(c, today());
+  const locked = c.night && c.night.date === today() && (eff.on !== b.on || eff.time !== b.time);
+  const notes = [];
+  if (locked) notes.push(`今夜は${eff.on ? eff.time : 'オフ'}のまま。変更は明日の夜から（0時を過ぎてから、ゆるくする変更をしたため）。`);
+  if (S.pcStatus !== 'ok') notes.push('PCの見張り役につながっていないと、PCには届かない。');
+  return `<div class="item"><div class="l">PCの自動シャットダウン<small>${b.on ? `${b.time}に休止状態にする（使えないPCはシャットダウン）。10分前と1分前に知らせる。延長は1晩に1回・15分。OBSが開いていたら、閉じてから30分後。` : 'オンにすると、決めた時刻にPCを終わらせる。'}</small>${notes.length ? `<small class="sd-wait">${esc(notes.join(' '))}</small>` : ''}</div><button class="switch" role="switch" aria-checked="${b.on}" data-act="sdToggle" aria-label="PCの自動シャットダウン"></button></div>
+    ${b.on ? `<div class="item"><div class="l">シャットダウンする時刻<small>0時を過ぎてから遅らせた分は、明日の夜から効く</small></div><input class="field" type="time" id="sd-time" value="${esc(b.time)}" data-onchg="sdTime" aria-label="シャットダウンする時刻"></div>` : ''}`;
+}
+function sdApply(next) {
+  const prev = S.settings.autoShutdown || {}; const nx = sdChange(prev, next);
+  patchSettings({ autoShutdown: nx }); pushPCConfig();
+  const eff = sdEffective(nx, today()), b = sdBase(nx);
+  if (nx.night && (eff.on !== b.on || eff.time !== b.time)) toast(`今夜は${eff.on ? eff.time : 'オフ'}のまま。変更は明日の夜から。`);
+}
+A.sdToggle = () => { const b = sdBase(S.settings.autoShutdown); sdApply({ on: !b.on, time: b.time }); };
+A.sdTime = v => { if (!/^\d{2}:\d{2}$/.test(String(v))) return; const b = sdBase(S.settings.autoShutdown); if (v === b.time) return; sdApply({ on: b.on, time: v }); };

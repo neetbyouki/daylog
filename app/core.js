@@ -37,8 +37,9 @@ const DEFAULTS = {
   bedtimeNotify: true,
   gameExes: ['VALORANT-Win64-Shipping'],
   lastOpenDay: null,
+  autoShutdown: { on: false, time: '01:30' },
 };
-const STAR_C = { diary: '#f3efe2', task: '#86b6ff', gold: '#e9c873', night: '#b8a7ff' };
+const STAR_C = { diary: '#f3efe2', task: '#86b6ff', gold: '#e9c873', night: '#b8a7ff', pet: '#f2a7c3' };
 const MOOD_C = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)', 'var(--m4)', 'var(--m5)'];
 const PERSONA = '';
 
@@ -115,6 +116,7 @@ const LU = {
   'list-checks': '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   'flag': '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
   'sparkle': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+  'power': '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
   'heart': '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
 };
 const LU_FILL = new Set(['play', 'pause', 'square']);
@@ -278,9 +280,49 @@ const promiseMark = lv => lv === 'full' ? '●' : lv === 'min' ? '◐' : '○';
 const promiseDot = lv => `<span class="yk-dot ${lv || ''}" aria-hidden="true"></span>`; // 円：まだは輪、半分は半分、ふつうは全部
 // その日に守れた約束（今の約束の一覧で数える。名前は今のもの）
 function promisesKept(d) { const day = getDay(d); return promiseList().map((p, i) => ({ ...p, n: PROMISE_NUM[i] || '', lv: promiseLv(day, p.id), at: promiseAt(day, p.id) })).filter(p => p.lv); }
+/* ── ペットと作業の約束（2026-12-06）：その日に1つまで。自分との約束（promises）とは別のもの
+   days/<日付>.pw = { id, at: 始める時刻, min: 15|25|50, what: やること（なくてもいい）, madeAt, from: 'night'|'pet',
+     state: 'wait'（待っている）|'run'（作業中）|'done'（記録に残した）|'skip'（今日はなし）, short: 5（5分にしたとき）, startAt, doneAt, spent: 秒, say: 終わったときの一言 }
+   ・日付は始める時刻の日（朝6時区切り）。守れた＝記録に残せた（記録に pw: true）。来なかった日・やめた日を失敗として出さない。連続は数えない */
+const PW_MINS = [15, 25, 50];
+const PW_BEFORE = 30 * 6e4, PW_AFTER = 60 * 6e4; // 今日の画面にペットが待っている時間（始める30分前〜60分後）
+const pwOf = d => { const p = getDay(d).pw; return p && p.at && PW_MINS.includes(Number(p.min)) ? p : null; };
+const pwDurMin = p => (p.short ? Number(p.short) : Number(p.min));
+const pwPurpose = p => `ペットと作業${p.what ? '：' + p.what : ''}`;
+const pwKept = d => (getDay(d).entries || []).some(e => e && e.pw);
+// 今日の画面の出し方：wait（待っている）・run（作業中）・soon（まだ先）・null（出さない）
+function pwPhase(d, now = Date.now()) {
+  const p = pwOf(d); if (!p) return null;
+  if (p.state === 'run') return 'run';
+  if (p.state !== 'wait') return null;
+  if (now < p.at - PW_BEFORE) return 'soon';
+  if (now <= p.at + PW_AFTER) return 'wait';
+  return null; // 時間が過ぎたら静かに消えるだけ
+}
+/* ── PCの自動シャットダウン（2026-12-06）：settings.autoShutdown = { on, time: 'HH:MM', at: 変えた時刻, night: { date, on, time } }
+   ・0:00〜6:00 に「オフにする」「遅らせる」変更をしたときは、今夜の分（night）を前のまま残す。きびしくする変更はすぐ効く
+   ・同じ決まりを PCの見張り役（pc/daylog-watcher.ps1）も持っている（0時の時点の設定を覚えて、あとから届いたゆるい変更を無視） */
+const sdMin = t => (hmToMin(t) - 360 + 1440) % 1440; // 朝6時から何分か（1:30 は 1170）
+const sdStricter = (a, b) => (!a.on ? b : !b.on ? a : sdMin(b.time) < sdMin(a.time) ? b : a);
+const sdLooser = (a, b) => !!a.on && (!b.on || sdMin(b.time) > sdMin(a.time));
+function sdBase(cfg) { const c = cfg || {}; return { on: !!c.on, time: /^\d{2}:\d{2}$/.test(c.time || '') ? c.time : '01:30' }; }
+// その夜（日付 d）に効く設定
+function sdEffective(cfg, d) {
+  const base = sdBase(cfg); const n = cfg && cfg.night && cfg.night.date === d ? sdBase(cfg.night) : null;
+  return n ? sdStricter(n, base) : base;
+}
+// 設定を変えたときの、新しく置く中身
+function sdChange(prev, next, now = Date.now()) {
+  const d = logicalDate(now); const late = new Date(now).getHours() < 6;
+  let night = prev && prev.night && prev.night.date === d ? prev.night : null;
+  const cur = sdEffective(prev, d); const nx = sdBase(next);
+  if (late && !night && sdLooser(cur, nx)) night = { date: d, on: cur.on, time: cur.time };
+  return { on: nx.on, time: nx.time, at: now, night: night || null };
+}
 function starsForDay(d) {
   const day = getDay(d); const out = [];
-  (day.entries || []).forEach(e => out.push({ k: 'diary', t: e.t, id: 'e' + e.id, mood: e.mood, label: (e.nap ? '💤 ' : '') + (e.text || '（スコアだけの記録）') }));
+  // ペットと作業の約束を守れた記録（pw）は、ペット色の星
+  (day.entries || []).forEach(e => out.push({ k: e.pw ? 'pet' : 'diary', t: e.t, id: 'e' + e.id, mood: e.mood, label: (e.nap ? '💤 ' : '') + (e.text || '（スコアだけの記録）') }));
   for (const t of Object.values(S.tasks)) {
     if (t.status === 'done' && t.doneAt && logicalDate(t.doneAt) === d) out.push({ k: 'task', t: t.doneAt, id: 't' + t.id, label: 'タスク完了：' + t.title });
     (t.steps || []).forEach(s => { if (s.done && s.doneAt && logicalDate(s.doneAt) === d) out.push({ k: 'task', small: true, t: s.doneAt, id: 's' + s.id, label: 'ステップ完了：' + s.title }); });

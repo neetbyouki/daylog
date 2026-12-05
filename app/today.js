@@ -90,6 +90,7 @@ function todayView() {
   h += alldayHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
+  h += pwCardHTML(d); // ペットと作業の約束（待っている・作業中・まだ先）
   const tc = todayCards(d); if (tc) h += `<div class="stack">${tc}</div>`;
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
@@ -163,8 +164,15 @@ function entryBody(e, ro) {
 }
 // 今日の流れの1行：記録か、守れた約束（約束は押した時刻に「◐ ② 外に出る（すこし）」）
 function itemBody(e, ro) {
+  if (e.sd) return sdLineHTML(e.s);
   if (!e.pr) return entryBody(e, ro);
   const p = e.p; return `<span class="yk-line ${p.lv}">${promiseDot(p.lv)}<span>${esc(p.n)} ${esc(p.title)}${p.lv === 'min' ? `<span class="faint">（${esc(p.min)}）</span>` : ''}</span></span>`;
+}
+// PCの自動シャットダウンの記録（見張り役が days/<日付>.shutdown に書く）
+function sdLineHTML(s) {
+  const how = s.how === 'hibernate' ? '休止状態' : 'シャットダウン';
+  const note = [how, s.ext ? '15分延長' : '延長なし', s.obs ? 'OBSを閉じた30分後' : ''].filter(Boolean).join('・');
+  return `<span class="sd-line"><span class="ic-lead">${lu('power', 14)}</span><span>PCを自動で終了<span class="faint">（${note}${s.planned ? `・設定 ${esc(s.planned)}` : ''}）</span></span></span>`;
 }
 function entryEditor(e) {
   const sel = (k, label) => `<label class="ee-f">${label}<select class="field" id="ee-${k}" data-draft>${['', 1, 2, 3, 4, 5].map(v => `<option value="${v}" ${String(draft('ee-' + k, e[k] || '')) === String(v) ? 'selected' : ''}>${v || '－'}</option>`).join('')}</select></label>`;
@@ -217,7 +225,8 @@ function timelineHTML(d, o = {}) {
   // 予定の時間内に書いた記録は、その予定のまとまりの中に入れる
   // （重なっていたら、今進んでいる予定を優先。なければ後から始まった予定の中）
   const kids = new Map(); const loose = [];
-  const items = [...(getDay(d).entries || []), ...promisesKept(d).filter(p => p.at).map(p => ({ pr: true, id: 'pr' + p.id, t: p.at, p }))];
+  const sdRec = getDay(d).shutdown;
+  const items = [...(getDay(d).entries || []), ...promisesKept(d).filter(p => p.at).map(p => ({ pr: true, id: 'pr' + p.id, t: p.at, p })), ...(sdRec && sdRec.at ? [{ sd: true, id: 'sd' + d, t: sdRec.at, s: sdRec }] : [])];
   for (const e of items) {
     let host = null;
     for (const x of timed) {
@@ -254,7 +263,7 @@ function timelineHTML(d, o = {}) {
     let out = ''; let placed = !withNow;
     for (const e of list) {
       if (!placed && e.t > now) { out += nowFr(); placed = true; }
-      out += `<div class="fr fr-k${e.pr ? ' fr-yk' : ''}${fxc('ent' + e.id, 'new')}" data-ts="${e.t}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, ro)}</div></div>`;
+      out += `<div class="fr fr-k${e.pr || e.sd ? ' fr-yk' : ''}${fxc('ent' + e.id, 'new')}" data-ts="${e.t}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, ro)}</div></div>`;
     }
     if (!placed) out += nowFr();
     return out;
@@ -288,7 +297,7 @@ function timelineHTML(d, o = {}) {
     } else if (r.kind === 'now') {
       lis.push(`<li class="fl fl-now" data-ts="${now}"><time>${hm(now)}</time><div class="c2"><span>いま</span></div></li>`);
     } else if (r.kind === 'en') {
-      lis.push(`<li class="fl ${r.e.pr ? 'fl-yk' : 'fl-en'}${fxc('ent' + r.e.id, 'new')}" data-ts="${r.e.t}"><time>${hm(r.e.t)}</time><div class="c2">${itemBody(r.e, ro)}</div></li>`);
+      lis.push(`<li class="fl ${r.e.pr || r.e.sd ? 'fl-yk' : 'fl-en'}${fxc('ent' + r.e.id, 'new')}" data-ts="${r.e.t}"><time>${hm(r.e.t)}</time><div class="c2">${itemBody(r.e, ro)}</div></li>`);
     } else if (r.kind === 'bed') {
       const x = r.x; const key = x.cal + '|' + x.id; const done = !/目安/.test(x.title);
       lis.push(`<li class="fl fl-bed${done ? ' done' : ''}" data-ts="${x.start}"><time>${hm(x.start)}</time><div class="c2"><span class="fl-lb bl-t" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}>${lu('moon', 14)}${done ? '就寝' : '就寝の目安'}</span>${ro ? '' : done && S.timeFix && S.timeFix.key === 'sleep:' + d ? timeFixHTML() : bedSideHTML(d, done)}</div></li>`);

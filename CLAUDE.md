@@ -29,18 +29,18 @@
 | `supabase/functions/` | Edge Function：daylog（カレンダー中継・PC）、daylog-chat（ペット＝Claude API）、daylog-push（通知）、daylog-backup（ドライブへの保存）、daylog-img（画像） |
 | `supabase/migrations/` | データベースの変更。名前は `YYYYMMDDx_なにか.sql` |
 | `tools/build_claude.py` | claude.ai 版を1ファイルにする：`python3 tools/build_claude.py <cals.json> <出力.html>` |
-| `pc/` | PC の見張り役（PowerShell）の控え |
+| `pc/` | PC の見張り役（PowerShell）の控え。v2.2 から自動シャットダウン（休止状態。`shutdown /t` を0より大きくすると強制終了になるので使わない） |
 | `tests/` | 画面テスト（Playwright）。`node tests/run.js` |
 
 ### データ
 - 表 `public.docs`（user_id, collection, id, data jsonb）に「コレクション／ドキュメント」の形。行ごとの鍵（RLS）で本人の行だけ
-- 主なコレクション：`days/<YYYY-MM-DD>`（その日の全部：entries・mode・promises・close・quiz・pet・evsnap…）、`tasks`、`goals`、`memos`、`notes`、`settings/main`、`pet/main`、`petchat`、`pc/<日付>`、`meta/*`
+- 主なコレクション：`days/<YYYY-MM-DD>`（その日の全部：entries・mode・promises・close・quiz・pet・pw（ペットと作業の約束）・shutdown（PCの自動シャットダウンの記録）・evsnap…）、`tasks`、`goals`、`memos`、`notes`、`settings/main`、`pet/main`、`petchat`、`pc/<日付>`、`meta/*`
 - 書くときは `patchDay(d, { キー: 値 })`（変えたキーだけ送る。サーバーの docs_merge が足し合わせる）。days をまるごと書きかえない
 - チャットの Claude 用に、読む表 `readable.*` と操作の関数 `ops.*` がある（外には公開していない）
 - 新しいアカウントの登録はデータベースのトリガーで止めている（持ち主だけ）。daylog-chat は `push_keys.owner_uid` 以外を断る
 
 ### CSS の名前の頭（ぶつけない）
-`pr-` ペットの部屋／`pq-` 育成の3問／`yk-` 自分との約束／`nv-` 夜の振り返り／`np-` 夜のペットの一言／`nr-` 夜モード（前から）／`gm-` ゲームの帯
+`pr-` ペットの部屋／`pw-` ペットと作業の約束／`pq-` 育成の3問／`yk-` 自分との約束／`nv-` 夜の振り返り／`np-` 夜のペットの一言／`nr-` 夜モード（前から）／`gm-` ゲームの帯
 
 ## 出し方（毎回この順）
 1. 直す（`index.html`・`app/*.js`。つなぎの違いが要るときだけ `boot.js`／`claude/shim.js`）

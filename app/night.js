@@ -67,6 +67,8 @@ function nightReviewHTML(d) {
   h += row('約束', pl.length ? `<span class="nv-pr">${pl.map(p => { const lv = promiseLv(day, p.id); return `<span>${promiseDot(lv)}${esc(promiseName(p, lv))}</span>`; }).join('')}</span><span class="faint">${pk.length}/${pl.length}</span>` : '<span class="faint">まだない</span>');
   h += row('記録', notes.length ? `${notes.length}回${mAvg ? `<span class="faint">・気分の平均 ${mAvg}</span>` : ''}<div class="nv-last">「${esc(String(notes[notes.length - 1].text || '').slice(0, 40))}${String(notes[notes.length - 1].text || '').length > 40 ? '…' : ''}」</div>` : '<span class="faint">なし</span>');
   h += row('終えたこと', done.length ? done.slice(0, 5).map(t => `<div class="ic-row">${lu('check', 14)}${esc(t.title)}</div>`).join('') + (done.length > 5 ? `<div class="faint">ほか${done.length - 5}つ</div>` : '') : '<span class="faint">なし（それでいい日もある）</span>');
+  const pws = timers.filter(e => e.pw); const pwm = pws.reduce((a, e) => { const m = String(e.text).match(/（(\d+)分/); return a + (m ? Number(m[1]) : 0); }, 0);
+  if (pws.length) h += row('ペットと作業', `${pwm ? fmtMin(pwm) : `${pws.length}回`}<span class="faint">・いっしょにできた</span>`);
   if (timers.length) h += row('タイマー', `${timers.length}回${tmin ? `・${fmtMin(tmin)}` : ''}`);
   if (game) h += row('ゲーム', fmtMin(game));
   return `<div class="card nv">${h}</div>`;
@@ -117,6 +119,7 @@ function nightHTML() {
     body = `<div class="eyebrow">今日の約束</div>
       ${pl.length ? pl.map((p, i) => { const lv = promiseLv(day, p.id); return `<button class="bigcheck yk-check ${lv || ''}" data-act="promiseTap" data-arg="${esc(p.id)}" aria-pressed="${!!lv}" style="margin-top:8px"><span class="box" aria-hidden="true">${promiseDot(lv)}</span><span>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint yk-st">（${esc(p.min)}）</span></span></button>`; }).join('')
         + `<div class="faint" style="font-size:12px;margin-top:8px">${pl.every(p => promiseLv(day, p.id)) ? 'ぜんぶ守れた日。' : '守れなかった約束は、そのままでいい。明日また。'}</div>` : '<div class="muted" style="font-size:14px;margin-top:8px">約束はまだ置いていない。タスクの画面の「目標 → 編集」から置ける。</div>'}
+      <div class="eyebrow" style="margin-top:16px">明日、ペットと作業する？<span class="faint">（なくてもいい）</span></div>${pwNightHTML(addDays(d, 1))}
       ${mg.length || wg.length ? `<div class="eyebrow" style="margin-top:16px">今月・今週の目標</div><div class="card" style="margin-top:8px">${[...mg, ...wg].map(row).join('')}</div>` : ''}`;
     foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
   } else if (key === 'check') {
