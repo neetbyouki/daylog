@@ -493,8 +493,7 @@ function pwCardHTML(d) {
   const len = `${pwDurMin(p)}分${p.short ? `<span class="faint">（もとは${p.min}分）</span>` : ''}`;
   if (ph === 'soon') return `<button class="pw-soon" data-act="petOpen" aria-label="${hm(p.at)}から${pwDurMin(p)}分、${esc(name)}と作業する約束。押すとペットの部屋へ">${lu('heart', 14)}<span class="mono">${hm(p.at)}</span><span>${esc(name)}と作業 ${pwDurMin(p)}分</span>${p.what ? `<span class="pw-what">${esc(p.what)}</span>` : ''}</button>`;
   if (ph === 'run') {
-    const mine = TM.pw === d && (TM.state === 'run' || TM.state === 'pause' || TM.state === 'done');
-    return `<section class="pw-card run" aria-label="${esc(name)}と作業中">${st ? `<span class="pw-pet">${petBodyHTML(st, 48)}</span>` : ''}<div class="pw-main"><div class="pw-say">作業中。${esc(name)}がとなりにいる。</div><div class="pw-meta">${what}<span>${len}</span></div></div>${mine ? `<button class="btn sm" data-act="timerOpen">タイマー</button>` : ''}</section>`;
+    return `<section class="pw-card run" aria-label="${esc(name)}と作業中">${st ? `<span class="pw-pet">${petBodyHTML(st, 48)}</span>` : ''}<div class="pw-main"><div class="pw-say">作業中。${esc(name)}がとなりにいる。</div><div class="pw-meta">${what}<span>${len}</span></div></div><button class="btn sm" data-act="pwResume" data-arg="${d}">タイマーに戻る</button></section>`;
   }
   const soft = petSoft(d) && !p.short;
   return `<section class="pw-card wait${soft ? ' soft' : ''}" aria-label="${esc(name)}が作業の約束で待っている">${st ? `<button class="pw-pet" data-act="petOpen" aria-label="ペットの部屋へ">${petBodyHTML(st, 56)}</button>` : ''}<div class="pw-main"><div class="pw-say">${pwWaitLine(d, p)}</div><div class="pw-meta"><span class="mono">${hm(p.at)}</span><span>${len}</span>${what}</div>
@@ -569,11 +568,35 @@ A.pwStart = d => {
   try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !tmAudio) tmAudio = new AC(); if (tmAudio && tmAudio.state === 'suspended') tmAudio.resume(); } catch (_) {}
   const dur = pwDurMin(p) * 60;
   Object.assign(TM, { state: 'run', dur, purpose: pwPurpose(p), endAt: Date.now() + dur * 1000, left: 0, spent: 0, early: false, logged: false, pw: d });
-  patchDay(d, { pw: { ...p, state: 'run', startAt: Date.now() } });
+  patchDay(d, { pw: { ...p, state: 'run', startAt: Date.now(), tm: null } });
   S.petOpen = false; S.timerOpen = true; tmSave(); tmRun(); render();
 };
 // 記録に残したとき（タイマーの ✓／最後まで終わったときの自動）。守れた
 function pwLogged(d, entryId, spentSec, early) {
   const p = pwOf(d); if (!p) return;
-  patchDay(d, { pw: { ...p, state: 'done', doneAt: Date.now(), spent: Math.round(spentSec), entryId, say: pwDoneLine(d, p, spentSec, early) } });
+  patchDay(d, { pw: { ...p, state: 'done', doneAt: Date.now(), spent: Math.round(spentSec), entryId, say: pwDoneLine(d, p, spentSec, early), tm: null } });
 }
+/* タイマーの状態を、その日の記録（pw.tm）にも置く。端末の保存場所が消えても（claude.ai 版の開き直し・ほかの端末）戻れるように
+   pw.tm = { state: 'run'|'pause'|'done', endAt, left, dur, spent, early } */
+let pwTmSynced = '';
+function pwTmSync() {
+  if (!TM.pw || TM.logged || !['run', 'pause', 'done'].includes(TM.state) || !canWrite()) return;
+  const p = pwOf(TM.pw); if (!p || p.state !== 'run') return;
+  const tm = { state: TM.state, endAt: TM.state === 'run' ? Math.round(TM.endAt) : 0, left: TM.state === 'pause' ? Math.round(TM.left) : 0, dur: TM.dur, spent: Math.round(TM.spent || 0), early: !!TM.early };
+  const key = TM.pw + JSON.stringify(tm); if (key === pwTmSynced || JSON.stringify(p.tm || null) === JSON.stringify(tm)) { pwTmSynced = key; return; }
+  pwTmSynced = key; patchDay(TM.pw, { pw: { ...p, tm } });
+}
+// タイマーに戻る：この端末のタイマーが空なら、記録（pw.tm）から作り直す
+A.pwResume = d => {
+  const p = pwOf(d); if (!p || p.state !== 'run') return;
+  if (TM.pw === d && TM.state !== 'idle') { A.timerOpen(); return; }
+  if (TM.state === 'run' || TM.state === 'pause') { toast('ほかのタイマーが動いている。止めてから戻ってね。'); return; }
+  const t = p.tm || {}; const dur = Number(t.dur) || pwDurMin(p) * 60;
+  let st;
+  if (t.state === 'run' && Number(t.endAt)) st = { state: 'run', endAt: Number(t.endAt), left: 0 };
+  else if (t.state === 'pause') st = { state: 'pause', left: Number(t.left) || dur };
+  else if (t.state === 'done') st = { state: 'done', left: 0 };
+  else st = { state: 'pause', left: dur }; // 途中の時間が残っていない（前の版で始めた分）：止めたところから。再開か✕を選べる
+  Object.assign(TM, { dur, purpose: pwPurpose(p), spent: Number(t.spent) || 0, early: !!t.early, logged: false, pw: d }, st);
+  S.petOpen = false; S.timerOpen = true; tmSave(); if (TM.state === 'run') tmRun(); render(); tmWake();
+};

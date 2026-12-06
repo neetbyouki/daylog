@@ -151,7 +151,7 @@ function tmSync() {
   const key = JSON.stringify(doc); if (key === tmSynced) return; tmSynced = key;
   putDoc('timer/' + TM_DEV, { ...doc, at: Date.now() });
 }
-const tmSave = () => { try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); } catch (_) {} tmSync(); };
+const tmSave = () => { try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); } catch (_) {} tmSync(); pwTmSync(); };
 const tmLeft = () => (TM.state === 'run' ? Math.max(0, (TM.endAt - Date.now()) / 1000) : TM.state === 'pause' ? TM.left : TM.state === 'done' ? 0 : TM.dur);
 const tmFmt = sec => { const t = Math.ceil(sec - 0.001), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), ss = t % 60; return h ? `${h}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; };
 const tmMin = sec => (sec < 60 ? `${Math.max(1, Math.round(sec))}秒` : sec >= 3600 && sec % 3600 === 0 ? `${sec / 3600}時間` : sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.round(sec % 3600 / 60)}分` : `${Math.round(sec / 60)}分`);
@@ -160,6 +160,8 @@ const TM_ICON = lu('timer', 16);
 // 右上のボタン：タスクの画面ではいつも出す。ほかの画面では、タイマーが動いている間だけ残り時間を小さく出す
 function timerChipHTML() {
   const active = TM.state !== 'idle';
+  // この端末のタイマーが空でも、ペットと作業の約束が作業中なら、どの画面からでも戻れるようにする（開き直し・ほかの端末）
+  if (!active) { const d = today(); if (pwPhase(d) === 'run') return `<button class="night-btn tm-btn on run${S.view !== 'tasks' ? ' mini' : ''}" data-act="pwResume" data-arg="${d}" aria-label="ペットと作業のタイマーに戻る">${lu('heart', 14)}作業中</button>`; }
   if (S.view !== 'tasks' && !active) return '';
   const label = TM.state === 'done' ? '終了' : active ? `<span class="mono" id="tm-chip-t">${tmFmt(tmLeft())}</span>` : (S.view === 'tasks' ? 'タイマー' : '');
   return `<button class="night-btn tm-btn ${active ? 'on ' + TM.state : ''}${S.view !== 'tasks' ? ' mini' : ''}" data-act="timerOpen" aria-label="タイマーを開く${active ? '（' + (TM.state === 'done' ? '終了' : '残り ' + tmFmt(tmLeft())) + '）' : ''}">${TM_ICON}${label}</button>`;
@@ -255,7 +257,7 @@ A.timerAdd = v => { fx('tmadd'); const n = Number(v); if (TM.state === 'run') TM
 A.timerReset = () => {
   clearInterval(tmTimer); tmTimer = 0; S.drafts['tm-purpose'] = TM.state === 'done' ? '' : TM.purpose;
   // ペットと作業を記録せずに閉じたときは、約束を「待っている」に戻すだけ（失敗にはしない。時間内ならまた始められる）
-  if (TM.pw && !TM.logged) { const p = pwOf(TM.pw); if (p && p.state === 'run') patchDay(TM.pw, { pw: { ...p, state: 'wait', startAt: null } }); }
+  if (TM.pw && !TM.logged) { const p = pwOf(TM.pw); if (p && p.state === 'run') patchDay(TM.pw, { pw: { ...p, state: 'wait', startAt: null, tm: null } }); }
   Object.assign(TM, { state: 'idle', endAt: 0, left: 0, spent: 0, early: false, logged: false, pw: null }); tmSave(); tmWake(); render();
 };
 // 途中でやめる：やった分（決めた時間−残り）を出して、記録に残すか選べる。止めただけなので「続ける」もできる
@@ -269,6 +271,8 @@ A.timerAgain = () => { Object.assign(TM, { state: 'run', endAt: Date.now() + TM.
 A.timerSound = () => { TM.sound = !TM.sound; tmSave(); render(); };
 A.timerLog = () => {
   if (TM.state !== 'done' || TM.logged) return;
+  // ペットと作業：ほかの端末でもう記録していたら、2つめは足さない
+  if (TM.pw && pwOf(TM.pw) && pwOf(TM.pw).state === 'done') { TM.logged = true; tmSave(); render(); return; }
   const d = today(), day = getDay(d); const id = uid();
   patchDay(d, { entries: [...(day.entries || []), { id, t: Date.now(), text: `⏱ ${TM.purpose}（${tmMin(TM.spent || TM.dur)}${TM.early ? ` / 予定${tmMin(TM.dur)}` : ''}）`, ...(TM.pw ? { pw: true } : {}) }] });
   if (TM.pw) pwLogged(TM.pw, id, TM.spent || TM.dur, TM.early); // ペットと作業：守れた（途中でやめても、記録したら守れた）

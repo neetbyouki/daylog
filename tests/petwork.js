@@ -146,6 +146,42 @@ async function open(b, { time, seed }) {
     check('時間が過ぎた約束は静かに消える', !(await p.$('.pw-card')) && !(await p.$('.pw-soon')));
     await ctx.close();
   }
+  // ── 4b. 端末の保存場所が消えても（claude.ai 版の開き直し・ほかの端末）、どの画面からでもタイマーに戻れる
+  {
+    const pw = { id: 'w6', at: at(D, 16, 0), min: 25, what: '勉強', madeAt: at(Y, 23, 0), from: 'pet', state: 'wait' };
+    const { p, ctx, day, errs } = await open(b, { time: at(D, 16, 0), seed: (docs) => { Object.assign(docs.get('days/' + D).data, { mode: 'normal', pw }); } });
+    await p.click('[data-act="pwStart"]'); await p.waitForTimeout(300);
+    await p.clock.setFixedTime(new Date(at(D, 16, 7))); await p.waitForTimeout(400);
+    await p.click('[data-act="timerPause"]'); await p.waitForTimeout(400);
+    check('止めた状態を記録にも置く', day(D).pw.tm && day(D).pw.tm.state === 'pause' && day(D).pw.tm.left === 18 * 60, day(D).pw.tm);
+    await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(2500);
+    await p.click('[data-act="go"][data-arg="cal"]'); await p.waitForTimeout(300);
+    const chip = await p.$eval('[data-act="pwResume"]', e => e.innerText).catch(() => '');
+    check('開き直しても、ほかの画面の上に「作業中」', /作業中/.test(chip), chip);
+    await p.click('[data-act="pwResume"]'); await p.waitForTimeout(400);
+    check('押すとタイマーに戻る（止めたところから）', !!(await p.$('.overlay.tm')) && await p.$eval('.tm-digits', e => e.innerText) === '18:00' && !!(await p.$('.pw-tm')), await p.$eval('.tm-digits', e => e.innerText).catch(() => ''));
+    await p.click('[data-act="timerPause"]'); await p.waitForTimeout(200);
+    await p.clock.setFixedTime(new Date(at(D, 16, 25) + 2000)); await p.waitForTimeout(800);
+    const e = day(D).entries.find(x => x.pw);
+    check('戻ったあと最後まで終われば記録', e && e.text === '⏱ ペットと作業：勉強（25分）' && day(D).pw.state === 'done' && !day(D).pw.tm, e);
+    await p.click('[data-act="timerReset"]'); await p.waitForTimeout(200); await p.click('[data-act="timerClose"]').catch(() => {});
+    check('今日の画面のカードにも「タイマーに戻る」がなくなる', !(await p.$('[data-act="pwResume"]')));
+    check('画面のエラーなし', !errs.length, errs);
+    await ctx.close();
+  }
+  // 前の版で始めて、途中の時間が残っていない約束：止めた状態で戻る（勝手に記録しない）
+  {
+    const pw = { id: 'w7', at: at(D, 12, 30), min: 25, what: '勉強', madeAt: at(Y, 23, 0), from: 'pet', state: 'run', startAt: at(D, 12, 26) };
+    const { p, ctx, day, errs } = await open(b, { time: at(D, 14, 20), seed: (docs) => { Object.assign(docs.get('days/' + D).data, { mode: 'normal', pw }); } });
+    const card = await p.$eval('.pw-card.run', e => e.innerText).catch(() => '');
+    check('作業中のカードに「タイマーに戻る」', /タイマーに戻る/.test(card), card);
+    await p.click('.pw-card [data-act="pwResume"]'); await p.waitForTimeout(500);
+    check('止めた状態で25分から', await p.$eval('.tm-digits', e => e.innerText) === '25:00' && !day(D).entries.some(x => x.pw), await p.$eval('.tm-digits', e => e.innerText).catch(() => ''));
+    await p.click('[data-act="timerStop"]'); await p.waitForTimeout(200); await p.click('[data-act="timerReset"]'); await p.waitForTimeout(300);
+    check('✕で閉じれば待っているに戻るだけ', day(D).pw.state === 'wait', day(D).pw);
+    check('画面のエラーなし', !errs.length, errs);
+    await ctx.close();
+  }
   // ── 5. ペットの部屋から作る
   {
     const { p, ctx, day, errs } = await open(b, { time: at(D, 13, 0) });
