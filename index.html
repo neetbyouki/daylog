@@ -627,6 +627,21 @@ html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="
 .pick button.on i{background:var(--c)}
 .pick button.on{border-color:var(--c)}
 @media (min-width:960px){.composer{left:84px}}
+/* PCで広く開いたとき（1280px〜）：今日の画面の右にタスク（t2-）。左は今までの幅のまま、右は見ながら手を動かす欄 */
+.t2-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-block:12px 4px}
+.t2-h h2{margin:0;font-family:var(--f-disp);font-size:20px;font-weight:700;letter-spacing:.02em}
+.t2-h .link{margin-left:auto;font-size:12.5px}
+@media (min-width:1280px){
+  .frame.t2{--t2-maxw:1400px;--t2-fpl:96px;--t2-cpl:84px}
+  html:not(.classic) .frame.t2{--t2-fpl:112px;--t2-cpl:112px}
+  .frame.t2 .main{max-width:var(--t2-maxw)}
+  .t2-grid{display:grid;grid-template-columns:minmax(0,760px) minmax(360px,1fr);gap:40px;align-items:start}
+  .t2-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:0 4px 32px 32px;border-left:1px solid var(--line);scrollbar-width:thin}
+  /* 書く欄は左の列にそろえる（右のタスクの上にかぶせない） */
+  #app-comp.t2{--t2-fpl:96px;--t2-cpl:84px}
+  html:not(.classic) #app-comp.t2{--t2-fpl:112px;--t2-cpl:112px}
+  #app-comp.t2 .composer .in{margin-left:calc(var(--t2-fpl) - var(--t2-cpl) + max(0px, (100vw - var(--t2-fpl) - 1400px) / 2));margin-right:auto}
+}
 
 /* tasks */
 .form{display:grid;gap:8px}

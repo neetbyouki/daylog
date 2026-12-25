@@ -55,7 +55,8 @@ function goalOpts(cur) {
   if (cur && S.goals[cur] && !gs.find(g => g.id === cur)) gs.push(S.goals[cur]);
   return `<option value="">目標なし</option>` + gs.map(g => `<option value="${g.id}" ${g.id === cur ? 'selected' : ''}>${g.scope === 'month' ? '月' : '週'}：${esc(g.title)}</option>`).join('');
 }
-function tasksView() {
+// side：PCで広く開いたときの今日の画面の右側（見出しを小さく、目標の欄は出さない）
+function tasksView(opts = {}) {
   const d = today();
   const f = S.taskFilter && S.goals[S.taskFilter] ? S.taskFilter : null;
   const byF = t => !f || t.goalId === f;
@@ -69,9 +70,9 @@ function tasksView() {
   const open = all.filter(t => t.status === 'open').sort(manual ? (a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity) || (b.createdAt || 0) - (a.createdAt || 0) : autoSort);
   const held = all.filter(t => t.status === 'held').sort(byDeadline);
   const done = all.filter(t => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 20);
-  let h = headerHTML('タスク', `<span>やること ${num('todo', open.length)} 件</span>${held.length ? `<span>保留箱 ${held.length} 件</span>` : ''}`);
-  h += goalsSection();
-  h += `<h2 class="sec"><span>タスク</span>${manual ? `<button class="r link" data-act="taskAutoOrder">締切順に戻す</button>` : easy ? `<span class="r faint">${MODES[mode].label}の日は軽い順</span>` : open.length > 1 ? `<span class="r faint">⠿ をつまむと並べかえ</span>` : ''}</h2>`;
+  let h = opts.side ? `<div class="t2-h"><h2>タスク</h2><span class="faint">やること ${open.length} 件${held.length ? `・保留箱 ${held.length} 件` : ''}</span><button class="link" data-act="go" data-arg="tasks">タスクの画面へ</button></div>`
+    : headerHTML('タスク', `<span>やること ${num('todo', open.length)} 件</span>${held.length ? `<span>保留箱 ${held.length} 件</span>` : ''}`) + goalsSection();
+  h += `<h2 class="sec"><span>${opts.side ? 'やること' : 'タスク'}</span>${manual ? `<button class="r link" data-act="taskAutoOrder">締切順に戻す</button>` : easy ? `<span class="r faint">${MODES[mode].label}の日は軽い順</span>` : open.length > 1 ? `<span class="r faint">⠿ をつまむと並べかえ</span>` : ''}</h2>`;
   if (f) h += `<div class="filterbar"><span>△ ${esc(S.goals[f].title)} のタスクだけ表示中</span><button class="link" data-act="taskFilter" data-arg="">すべて表示</button></div>`;
   // 書き込むまでは1行だけ。書き始める（または欄に触れる）と、重さ・締切・目標が出る
   const tOpen = S.taskAddOpen || !!String(draft('task-title')).trim() || !!draft('task-w') || !!draft('task-dl') || !!draft('task-goal');

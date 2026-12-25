@@ -91,9 +91,10 @@ function todayView() {
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
   h += pwCardHTML(d); // ペットと作業の約束（待っている・作業中・まだ先）
-  const tc = todayCards(d); if (tc) h += `<div class="stack">${tc}</div>`;
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
+  // PCで広く開いたとき：右にタスクを並べる（今日の流れを見ながら、タスクを足す・終える）
+  if (todayWide()) return `<div class="t2-grid"><div class="t2-main">${h}</div><aside class="t2-side" aria-label="タスク">${tasksView({ side: true })}</aside></div>`;
   return h;
 }
 // 自分との約束：体調ボタンの下に細いピルを1行（案A・2026-11-27b）。タップ1回で半分、2回でふつう、3回で戻す
@@ -119,23 +120,6 @@ function alldayHTML(d) {
     const c = calOfKey(x.cal), more = x.span > 1 ? `${x.nth}/${x.span}日目` : '';
     return `<button class="ad" style="--c:${c.color}" data-act="calOpen" data-arg="${x.cal}|${esc(x.id)}" aria-label="終日の予定：${esc(x.title)}${more ? '（' + more + '）' : ''}・${esc(c.name)}"><i class="ad-bar" aria-hidden="true"></i><span class="ad-t">${esc(x.title)}</span>${more ? `<span class="ad-n mono">${more}</span>` : ''}<span class="ad-c" aria-hidden="true">${esc(c.name)}</span></button>`;
   }).join('')}</div></div>`;
-}
-function todayCards(d) {
-  const day = getDay(d); const out = [];
-  const w = wakeAt(d);
-  if (w && day.mode !== 'rest' && minFromDayStart(d, w) > 360 && !(day.replan && day.replan.dismissed)) {
-    out.push(`<div class="card"><div class="note"><span class="k">組み直し</span><div class="v"><div>${hm(w)}に起きた日。残りの予定を短縮版にする？</div>
-      ${day.replan && day.replan.text ? `<div class="claude" style="margin-top:8px">${esc(day.replan.text)}</div>` : ''}
-      ${!claudeReady() ? replanLocal(d) : ''}
-      <div class="row" style="margin-top:8px">${claudeReady() ? `<button class="btn sm" data-act="replan" ${S.busy.replan ? 'disabled' : ''}>${S.busy.replan ? '考え中…' : (day.replan && day.replan.text ? 'もう一度考える' : 'Claudeに短縮版を考えてもらう')}</button>` : ''}<button class="btn ghost sm" data-act="dismissReplan">今日はこのままでいい</button></div></div></div></div>`);
-  }
-  return out.join('');
-}
-function replanLocal(d) {
-  const later = openTasks().filter(t => t.weight === 'heavy' && !(t.deadline && diffDays(d, t.deadline) <= 0)).slice(0, 3);
-  const keep = openTasks().filter(t => t.deadline && diffDays(d, t.deadline) <= 0);
-  if (!later.length && !keep.length) return '';
-  return `<div class="note-local" style="margin-top:8px">${keep.length ? `今日まで：${keep.map(t => esc(t.title)).join('、')}\n` : ''}${later.length ? `明日に回してもいい重いタスク：${later.map(t => esc(t.title)).join('、')}` : ''}</div>`;
 }
 // Claudeの一言（Claudeが使えるときだけ）。就寝の目安は今日の流れの最後の行に出す
 function claudeCard(d) {
@@ -606,17 +590,6 @@ A.bedEvent = async quiet => {
   } catch (e) { if (!quiet) toast(calErr(e)); }
   finally { S.busy.bedEv = false; render(); loadEvents(d, true); }
 };
-A.replan = async () => {
-  const d = today(); S.busy.replan = true; render();
-  const evs = effEvents(d).filter(e => !e.allDay && !e.canceled && e.end > Date.now()).map(e => `${hm(e.start)}〜${hm(e.end)} ${e.title}`).join('\n') || 'なし';
-  const tasks = [...carryTasks(d), ...openTasks()].filter((t, i, a) => a.indexOf(t) === i).sort(byDeadline).slice(0, 8).map(t => `${t.title}${t.weight ? `（重さ:${weightLabel(t.weight)}）` : ''}${t.deadline ? ` 締切${shortLabel(t.deadline)}` : ''}`).join('\n') || 'なし';
-  try {
-    const text = await askText(`今日は${hm(wakeAt(d))}に起きた。体調モードは${getDay(d).mode ? MODES[getDay(d).mode].label : '未設定'}。今の時刻は${hm(Date.now())}。残りの今日を短縮版にする提案をして。何を残して、何を明日に回すか。箇条書き3〜4行、各30字以内。本文だけ返して。\n残りの予定:\n${evs}\nタスク:\n${tasks}`, 'default', false);
-    await patchDay(d, { replan: { text: text.slice(0, 400), at: Date.now() } });
-  } catch (e) { const m = claudeErr(e); if (m) toast(m); }
-  finally { S.busy.replan = false; render(); }
-};
-A.dismissReplan = () => { const d = today(); patchDay(d, { replan: { ...(getDay(d).replan || {}), dismissed: true } }); };
 A.habitToggle = id => { if (!id) return; fx('habit' + id); const d = S.night ? S.night.date : today(); const day = getDay(d); const on = !habitDone(day, id); patchDay(d, { habits: { ...(day.habits || {}), [id]: on, [id + 'At']: on ? Date.now() : null } }); };
 A.bathToggle = () => A.habitToggle('bath');
 // 約束：まだ → 半分 → ふつう → まだ。半分からふつうにしても、守れた時刻は最初のまま
