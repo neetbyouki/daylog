@@ -13,7 +13,7 @@ Python 3 も要る（`tools/build_claude.py` で画面を作るため）。
 ## 回し方
 ```
 node tests/run.js              # 全部（suites.json の順）
-node tests/run.js promises quiz # 一部だけ
+node tests/run.js promises tm # 一部だけ
 ```
 - まず作り物のカレンダー（`fixtures/cals.json`）で `tests/.out/daylog.html` を作り、各テストを `tests/.out` の中で動かす
 - 画面写真（`*.png`）も `tests/.out` に出る。git には入れない
@@ -23,8 +23,6 @@ node tests/run.js promises quiz # 一部だけ
 | 名前 | 確かめること |
 |---|---|
 | promises | 自分との約束（今日タブのピル・今日の流れ・夜モード・目標の編集・ふりかえりのグラフ） |
-| quiz | ペットの育成：3問を受け取る・答える・スキップ・評価・成長となつき |
-| pet | ペット：育ち・ごはん・おかわり・ボーナス・旅・手紙・おはなし |
 | flow | 今日の流れ（空きの帯・予定・記録） |
 | mo | カレンダーの月の画面で選んだ日の流れ |
 | sleepfix | 寝た時刻の手直し |
@@ -35,7 +33,7 @@ node tests/run.js promises quiz # 一部だけ
 | bk | 記録の守り（バックアップ・エラー） |
 | claude | claude.ai 版のつなぎ |
 | tmpush / look / nova2 | タイマーの通知・見た目 |
-| petwork | ペットと作業の約束（待つ・はじめる・自動の記録・5分／なし・途中でやめる・部屋と夜モードで作る）と、自動シャットダウンの設定（0時を過ぎたゆるい変更は今夜効かない） |
+| nopet | ペットを消したあと：どの画面にもペット・作業の約束・夜のペットの一言が出ない（古いデータが残っていても）。自動シャットダウンの設定（0時を過ぎたゆるい変更は今夜効かない） |
 | wide | PCで広く開いたとき（1280px〜）今日の画面の右にタスク・書く欄は左の列にそろう・狭いと1列。組み直しのカードは出さない |
 
 ## 書き方のきまり

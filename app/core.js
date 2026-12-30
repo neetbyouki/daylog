@@ -39,7 +39,7 @@ const DEFAULTS = {
   lastOpenDay: null,
   autoShutdown: { on: false, time: '01:30' },
 };
-const STAR_C = { diary: '#f3efe2', task: '#86b6ff', gold: '#e9c873', night: '#b8a7ff', pet: '#f2a7c3' };
+const STAR_C = { diary: '#f3efe2', task: '#86b6ff', gold: '#e9c873', night: '#b8a7ff' };
 const MOOD_C = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)', 'var(--m4)', 'var(--m5)'];
 const PERSONA = '';
 
@@ -149,8 +149,8 @@ function rng(seed) { let a = hash(String(seed)); return () => { a |= 0; a = a + 
 const S = {
   view: 'today', ready: false, fatal: null, owner: false,
   db: null, mcp: null, sample: null, user: null,
-  loaded: { settings: false, days: false, tasks: false, goals: false, memos: false, notes: false, nfolders: false, pc: false, reviews: false, notify: false, meta: false, pet: false, petmail: false, petchat: false },
-  settings: { ...DEFAULTS }, days: {}, tasks: {}, memos: {}, notes: {}, nfolders: {}, goals: {}, pc: {}, reviews: {}, notify: {}, meta: {}, pet: {}, petmail: {}, petchat: {},
+  loaded: { settings: false, days: false, tasks: false, goals: false, memos: false, notes: false, nfolders: false, pc: false, reviews: false, notify: false, meta: false },
+  settings: { ...DEFAULTS }, days: {}, tasks: {}, memos: {}, notes: {}, nfolders: {}, goals: {}, pc: {}, reviews: {}, notify: {}, meta: {},
   events: {}, drafts: {}, comp: { mood: 0, body: 0, nap: false },
   claudeOff: false, busy: {}, sheet: null, night: null, toast: null, undo: null,
   openTask: null, sky: { level: 'month', month: monthKey(logicalDate()), day: logicalDate(), year: Number(logicalDate().slice(0, 4)), sel: null },
@@ -280,25 +280,6 @@ const promiseMark = lv => lv === 'full' ? '●' : lv === 'min' ? '◐' : '○';
 const promiseDot = lv => `<span class="yk-dot ${lv || ''}" aria-hidden="true"></span>`; // 円：まだは輪、半分は半分、ふつうは全部
 // その日に守れた約束（今の約束の一覧で数える。名前は今のもの）
 function promisesKept(d) { const day = getDay(d); return promiseList().map((p, i) => ({ ...p, n: PROMISE_NUM[i] || '', lv: promiseLv(day, p.id), at: promiseAt(day, p.id) })).filter(p => p.lv); }
-/* ── ペットと作業の約束（2026-12-06）：その日に1つまで。自分との約束（promises）とは別のもの
-   days/<日付>.pw = { id, at: 始める時刻, min: 15|25|50, what: やること（なくてもいい）, madeAt, from: 'night'|'pet',
-     state: 'wait'（待っている）|'run'（作業中）|'done'（記録に残した）|'skip'（今日はなし）, short: 5（5分にしたとき）, startAt, doneAt, spent: 秒, say: 終わったときの一言 }
-   ・日付は始める時刻の日（朝6時区切り）。守れた＝記録に残せた（記録に pw: true）。来なかった日・やめた日を失敗として出さない。連続は数えない */
-const PW_MINS = [15, 25, 50];
-const PW_BEFORE = 30 * 6e4, PW_AFTER = 60 * 6e4; // 今日の画面にペットが待っている時間（始める30分前〜60分後）
-const pwOf = d => { const p = getDay(d).pw; return p && p.at && PW_MINS.includes(Number(p.min)) ? p : null; };
-const pwDurMin = p => (p.short ? Number(p.short) : Number(p.min));
-const pwPurpose = p => `ペットと作業${p.what ? '：' + p.what : ''}`;
-const pwKept = d => (getDay(d).entries || []).some(e => e && e.pw);
-// 今日の画面の出し方：wait（待っている）・run（作業中）・soon（まだ先）・null（出さない）
-function pwPhase(d, now = Date.now()) {
-  const p = pwOf(d); if (!p) return null;
-  if (p.state === 'run') return 'run';
-  if (p.state !== 'wait') return null;
-  if (now < p.at - PW_BEFORE) return 'soon';
-  if (now <= p.at + PW_AFTER) return 'wait';
-  return null; // 時間が過ぎたら静かに消えるだけ
-}
 /* ── PCの自動シャットダウン（2026-12-06）：settings.autoShutdown = { on, time: 'HH:MM', at: 変えた時刻, night: { date, on, time } }
    ・0:00〜6:00 に「オフにする」「遅らせる」変更をしたときは、今夜の分（night）を前のまま残す。きびしくする変更はすぐ効く
    ・同じ決まりを PCの見張り役（pc/daylog-watcher.ps1）も持っている（0時の時点の設定を覚えて、あとから届いたゆるい変更を無視） */
@@ -321,8 +302,7 @@ function sdChange(prev, next, now = Date.now()) {
 }
 function starsForDay(d) {
   const day = getDay(d); const out = [];
-  // ペットと作業の約束を守れた記録（pw）は、ペット色の星
-  (day.entries || []).forEach(e => out.push({ k: e.pw ? 'pet' : 'diary', t: e.t, id: 'e' + e.id, mood: e.mood, label: (e.nap ? '💤 ' : '') + (e.text || '（スコアだけの記録）') }));
+  (day.entries || []).forEach(e => out.push({ k: 'diary', t: e.t, id: 'e' + e.id, mood: e.mood, label: (e.nap ? '💤 ' : '') + (e.text || '（スコアだけの記録）') }));
   for (const t of Object.values(S.tasks)) {
     if (t.status === 'done' && t.doneAt && logicalDate(t.doneAt) === d) out.push({ k: 'task', t: t.doneAt, id: 't' + t.id, label: 'タスク完了：' + t.title });
     (t.steps || []).forEach(s => { if (s.done && s.doneAt && logicalDate(s.doneAt) === d) out.push({ k: 'task', small: true, t: s.doneAt, id: 's' + s.id, label: 'ステップ完了：' + s.title }); });

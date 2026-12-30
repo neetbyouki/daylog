@@ -15,7 +15,6 @@ async function open(b, { time, seed, vw = 420, vh = 1100 }) {
   let clock = Date.now() - 3600e3; const docs = new Map();
   const put = (c, id, data) => docs.set(c + '/' + id, { c, id, data, u: (clock = Math.max(clock + 1, Date.now())) });
   for (const [c, id, d] of seedDocs()) put(c, id, d);
-  put('pet', 'main', { born: Date.now(), bornDay: addD(D, -10), v: 1, name: 'ぽち', hatchedAt: 1 });
   if (seed) seed(docs, put);
   function api(req) {
     if (req.a === 'load') return [...docs.values()];

@@ -1,4 +1,4 @@
-// Daylog の通知係：毎分呼ばれ、予定の15分前・就寝目安の45分前・タイマーの終わり・まだの約束（18時）・ペットと作業の約束・PCの自動シャットダウンに、ホーム画面のDaylogへ直接通知（Web Push）を送る
+// Daylog の通知係：毎分呼ばれ、予定の15分前・就寝目安の45分前・タイマーの終わり・まだの約束（18時）・PCの自動シャットダウンに、ホーム画面のDaylogへ直接通知（Web Push）を送る
 // ・タイマー：画面が timer/<端末> に終わりの時刻を置く。次の1分以内に終わるものは、その秒に合わせて送る（EdgeRuntime.waitUntil）
 // ・毎分の呼び出しは データベースの pg_cron から（合言葉 x-cron-secret 付き。合言葉と通知の鍵は push_keys 表）
 // ・ログインした本人からの { action: "test" } は、テストの通知を送る
@@ -164,17 +164,6 @@ async function runFor(uid: string, now: number, dry: boolean) {
         out.push(msg);
         if (!dry && await once(uid, `pr:${d}`)) await sendTo(uid, msg);
       }
-    }
-  }
-  // ペットと作業の約束（2026-12-06）：始める時刻に1回だけ。不調・休養の日は、なしでもいいと添える
-  const pw = day.pw;
-  if (pw && pw.state === "wait" && Number(pw.at)) {
-    const at = Number(pw.at);
-    if (now >= at - 30e3 && now < at + LATE_OK * M) {
-      const soft = day.mode === "bad" || day.mode === "rest"; const min = Number(pw.short || pw.min) || 25;
-      const msg = { title: "🐾 ペットが待ってる", body: soft ? "今日は5分だけでも、なしにしてもいいよ。" : `${pw.what ? pw.what + "、" : ""}${min}分。はじめる？`, tag: `pw-${d}`, url: "./" };
-      out.push(msg);
-      if (!dry && await once(uid, `pw:${d}:${at}`)) await sendTo(uid, msg);
     }
   }
   // PCの自動シャットダウン（2026-12-06）：見張り役が時刻に days.shutdown.noticeAt を書いたら、1回だけスマホにも知らせる

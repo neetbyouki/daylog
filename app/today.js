@@ -90,7 +90,6 @@ function todayView() {
   h += alldayHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
-  h += pwCardHTML(d); // ペットと作業の約束（待っている・作業中・まだ先）
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
   // PCで広く開いたとき：右にタスクを並べる（今日の流れを見ながら、タスクを足す・終える）
@@ -234,7 +233,7 @@ function timelineHTML(d, o = {}) {
   const tools = st.loading ? '<span class="thinking">読み込み中</span>'
     : ro ? (evSnapped(d) ? `<span class="faint snapnote" data-tip="その日の終わりの予定の形で残している">${lu('clock', 14)}その日のまま</span>` : '')
     : S.mcp ? `<button class="iconbtn plusbtn" data-act="todayPlan" aria-label="今日の予定を足す" title="今日の予定を足す">${lu('plus', 18)}</button><button class="iconbtn" data-act="reloadEvents" aria-label="予定を読み込み直す" title="読み込み直す">${ICON.reload}</button>` : '';
-  let h = `<h2 class="sec"><span>${esc(o.title || '今日の流れ')}</span>${ro ? '' : '<!--pet-sec-->'}<span class="r">${tools}</span></h2>`;
+  let h = `<h2 class="sec"><span>${esc(o.title || '今日の流れ')}</span><span class="r">${tools}</span></h2>`;
   if (!S.mcp) h += `<div class="err">Googleカレンダーにつながっていない</div>`;
   if (st.error) h += `<div class="err">${esc(st.error.msg)}${st.error.code === 'approval_required' ? ' <button class="btn sm" data-act="reloadEvents">許可して読み込む</button>' : ''}</div>`;
   if (!rows.some(r => r.kind !== 'now')) {
@@ -253,7 +252,6 @@ function timelineHTML(d, o = {}) {
     return out;
   };
   // 空き：これから（いまより後）なら押せる帯、過ぎた分は長さだけ
-  let petPlaced = false; // ペットを「これからの空き」に置いたか
   const gapLI = (from, to) => {
     const ms = to - from; const fut = isToday && from >= now - 6e4;
     if (ms < (fut ? GAP_MIN : 2 * GAP_MIN)) return ''; // 過ぎた時間は30分以上あいたときだけ
@@ -263,9 +261,8 @@ function timelineHTML(d, o = {}) {
     const px = gapPx(mins, fut, gameIn);
     if (!fut) return `<li class="gap past" style="--h:${px}px" data-ts="${from}" data-te="${to}" aria-label="${durText(ms)}、予定も記録もない時間"><span class="g-t">${durText(ms)}</span></li>`;
     const m = Math.ceil((from - dayStart(d).getTime()) / (15 * 6e4)) * 15;
-    const pet = !ro && S.petSlot === 'gap' && !petPlaced && px >= 48 ? petMiniHTML('gap') : ''; if (pet) petPlaced = true;
     const inner = `<b>空き</b><span class="g-d">${durText(ms)}</span>`;
-    return `<li class="gap fut" style="--h:${px}px" data-ts="${from}" data-te="${to}">${pet}${S.mcp && !ro ? `<button class="g-pill" data-act="calNew" data-arg="${d}@${m}" aria-label="${hm(from)}から${durText(ms)}空いている。この時間に予定を入れる">${inner}${lu('plus', 14)}</button>` : `<span class="g-pill">${inner}</span>`}</li>`;
+    return `<li class="gap fut" style="--h:${px}px" data-ts="${from}" data-te="${to}">${S.mcp && !ro ? `<button class="g-pill" data-act="calNew" data-arg="${d}@${m}" aria-label="${hm(from)}から${durText(ms)}空いている。この時間に予定を入れる">${inner}${lu('plus', 14)}</button>` : `<span class="g-pill">${inner}</span>`}</li>`;
   };
   const lis = []; let mark = rng ? Math.min(rng.from, rows[0].t) : rows[0].t;
   for (const r of rows) {
@@ -314,7 +311,6 @@ function timelineHTML(d, o = {}) {
   }
   // ゲームをした時間は、その時間の上に重ねるうすいオレンジの帯（予定にもかぶる）。位置は描いたあとに gameLinesLayout() が決める
   h += `<ul class="flow${games.length ? ' has-games' : ''}${ro ? ' ro' : ''}" data-day="${d}">${lis.join('')}</ul>`;
-  if (!ro) h = h.replace('<!--pet-sec-->', petPlaced ? '' : petMiniHTML('sec'));
   return h;
 }
 // ゲームの帯：今日の流れは時間に比例していないので、行の「時刻→高さ」を並べて、その間を按分して線の上下を決める

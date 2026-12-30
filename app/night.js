@@ -1,10 +1,9 @@
-// Daylog 本体の部品：重ねる画面：夜モード（振り返り・締め・ペットの一言・星座）、シート
+// Daylog 本体の部品：重ねる画面：夜モード（振り返り・締め・目標と約束・寝る前チェック・星座）、シート
 // ・読み込む順は app/parts.json。全部を1つにつないで、1つの関数の中で動かす（boot.js／tools/build_claude.py）
 
 /* ───────── 重ねる画面（夜モード・シート） ───────── */
 function overHTML() {
   if (S.timerOpen) return timerHTML();
-  if (S.petOpen) return petRoomHTML();
   if (S.night) return `<div class="overlay" role="dialog" aria-modal="true" aria-label="夜モード">${nightHTML()}</div>`;
   if (S.calSheet) return `<div class="overlay" role="dialog" aria-modal="true" aria-label="予定">${calSheetHTML()}</div>`;
   if (S.sheet) return `<div class="overlay" role="dialog" aria-modal="true">${sheetHTML()}</div>`;
@@ -44,10 +43,10 @@ function sheetHTML() {
   return '';
 }
 
-// 夜モード（2026-11-27 作り直し）：今日の振り返り → 締め → 目標と約束 → 寝る前チェック → ペットの一言 → 今日の星座
+// 夜モード（2026-11-27 作り直し・2026-12-30 ペットの一言を外した）：今日の振り返り → 締め → 目標と約束 → 寝る前チェック → 今日の星座
 // 明日の予定づくりと「起きる」予定を送るのはやめた。朝の「今日の予定を足す」（＋ボタン）だけが予定を作る流れ（morning）を使う
-const NIGHT_STEPS = ['今日の振り返り', '締め', '目標と約束', '寝る前チェック', 'ペットの一言', '今日の星座'];
-const NIGHT_KEYS = ['review', 'close', 'goals', 'check', 'pet', 'star'];
+const NIGHT_STEPS = ['今日の振り返り', '締め', '目標と約束', '寝る前チェック', '今日の星座'];
+const NIGHT_KEYS = ['review', 'close', 'goals', 'check', 'star'];
 const MORNING_KEYS = ['plan', 'send'];
 const nightKey = n => (n.morning ? MORNING_KEYS : NIGHT_KEYS)[n.step];
 const nightStepOf = k => NIGHT_KEYS.indexOf(k);
@@ -67,35 +66,9 @@ function nightReviewHTML(d) {
   h += row('約束', pl.length ? `<span class="nv-pr">${pl.map(p => { const lv = promiseLv(day, p.id); return `<span>${promiseDot(lv)}${esc(promiseName(p, lv))}</span>`; }).join('')}</span><span class="faint">${pk.length}/${pl.length}</span>` : '<span class="faint">まだない</span>');
   h += row('記録', notes.length ? `${notes.length}回${mAvg ? `<span class="faint">・気分の平均 ${mAvg}</span>` : ''}<div class="nv-last">「${esc(String(notes[notes.length - 1].text || '').slice(0, 40))}${String(notes[notes.length - 1].text || '').length > 40 ? '…' : ''}」</div>` : '<span class="faint">なし</span>');
   h += row('終えたこと', done.length ? done.slice(0, 5).map(t => `<div class="ic-row">${lu('check', 14)}${esc(t.title)}</div>`).join('') + (done.length > 5 ? `<div class="faint">ほか${done.length - 5}つ</div>` : '') : '<span class="faint">なし（それでいい日もある）</span>');
-  const pws = timers.filter(e => e.pw); const pwm = pws.reduce((a, e) => { const m = String(e.text).match(/（(\d+)分/); return a + (m ? Number(m[1]) : 0); }, 0);
-  if (pws.length) h += row('ペットと作業', `${pwm ? fmtMin(pwm) : `${pws.length}回`}<span class="faint">・いっしょにできた</span>`);
   if (timers.length) h += row('タイマー', `${timers.length}回${tmin ? `・${fmtMin(tmin)}` : ''}`);
   if (game) h += row('ゲーム', fmtMin(game));
   return `<div class="card nv">${h}</div>`;
-}
-// ペットの一言：ペットの会話（daylog-chat）に「夜」として頼む。だめなときは Daylog の中で作った一言
-function nightPetLocal(d) {
-  const pk = promisesKept(d).length, pn = promiseList().length; const soft = ['bad', 'rest'].includes(getDay(d).mode);
-  if (soft) return '今日はここまで来られただけで十分。ゆっくり休もう。';
-  if (pn && pk === pn) return '約束、ぜんぶ守れたね。今日の星、きっときれい。おやすみ。';
-  if (pk) return `約束を${pk}つ守れた日。それもちゃんと星になる。おやすみ。`;
-  return '今日もおつかれさま。星座を見に行こう。';
-}
-async function nightPetComment() {
-  const n = S.night; if (!n || n.petBusy) return;
-  if (typeof window.daylogChat !== 'function') { n.comment = n.comment || nightPetLocal(n.date); n.petErr = 'この画面からはペットと話せないので、Daylogの中で一言を作った。'; render(); return; }
-  n.petBusy = true; n.petErr = null; render();
-  try {
-    const r = await window.daylogChat({ kind: 'night', messages: [{ role: 'user', content: '（夜モードの締め）' }] });
-    if (!r || r.error) throw (r && r.error) || { code: 'empty' };
-    const c = String((r.night && r.night.comment) || '').trim().slice(0, 240); const nm = String((r.night && r.night.name) || '').trim().slice(0, 24);
-    if (!c) throw { code: 'empty' };
-    n.comment = c; if (nm) n.name = nm;
-    await patchDay(n.date, { close: { ...(getDay(n.date).close || {}), comment: n.comment, name: n.name || undefined } });
-    const last = petChatList().slice(-1)[0]; const at = Math.max(Date.now(), last ? (last.at || 0) + 1 : 0); const id = 'c' + at.toString(36) + Math.random().toString(36).slice(2, 6);
-    S.petchat = { ...S.petchat, [id]: { role: 'assistant', text: c, at } }; putDoc('petchat/' + id, { role: 'assistant', text: c, at });
-  } catch (e) { n.comment = n.comment || nightPetLocal(n.date); n.petErr = petChatErrMsg(e); }
-  finally { n.petBusy = false; render(); }
 }
 function nightHTML() {
   const n = S.night; const d = n.date; const day = getDay(d); const key = nightKey(n);
@@ -103,7 +76,7 @@ function nightHTML() {
   const head = n.morning ? `<div class="nm-title">${key === 'plan' ? '今日の予定' : '送る'}</div><div class="nm-sub">${dayLabel(addDays(d, 1))}${n.adhoc ? ' · 今から足す' : ''}</div>` : `${dotsH}<div class="nm-title">${NIGHT_STEPS[n.step]}</div><div class="nm-sub">${dayLabel(d)}の夜</div>`;
   let body = '', foot = '';
   const back = n.morning ? (key === 'plan' ? `<button class="btn ghost" data-act="nightClose">やめる</button>` : `<button class="btn ghost" data-act="nightBack">戻る</button>`)
-    : key === 'pet' || key === 'star' ? '' : n.step > 0 ? `<button class="btn ghost" data-act="nightBack">戻る</button>` : `<button class="btn ghost" data-act="nightClose">あとで</button>`;
+    : key === 'star' ? '' : n.step > 0 ? `<button class="btn ghost" data-act="nightBack">戻る</button>` : `<button class="btn ghost" data-act="nightClose">あとで</button>`;
   if (key === 'review') {
     body = nightReviewHTML(d);
     foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
@@ -119,18 +92,11 @@ function nightHTML() {
     body = `<div class="eyebrow">今日の約束</div>
       ${pl.length ? pl.map((p, i) => { const lv = promiseLv(day, p.id); return `<button class="bigcheck yk-check ${lv || ''}" data-act="promiseTap" data-arg="${esc(p.id)}" aria-pressed="${!!lv}" style="margin-top:8px"><span class="box" aria-hidden="true">${promiseDot(lv)}</span><span>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint yk-st">（${esc(p.min)}）</span></span></button>`; }).join('')
         + `<div class="faint" style="font-size:12px;margin-top:8px">${pl.every(p => promiseLv(day, p.id)) ? 'ぜんぶ守れた日。' : '守れなかった約束は、そのままでいい。明日また。'}</div>` : '<div class="muted" style="font-size:14px;margin-top:8px">約束はまだ置いていない。タスクの画面の「目標 → 編集」から置ける。</div>'}
-      <div class="eyebrow" style="margin-top:16px">明日、ペットと作業する？<span class="faint">（なくてもいい）</span></div>${pwNightHTML(addDays(d, 1))}
       ${mg.length || wg.length ? `<div class="eyebrow" style="margin-top:16px">今月・今週の目標</div><div class="card" style="margin-top:8px">${[...mg, ...wg].map(row).join('')}</div>` : ''}`;
     foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
   } else if (key === 'check') {
     body = `<button class="bigcheck" data-act="nightMeds" aria-pressed="${!!n.meds}"><span class="box">${n.meds ? CHECK : ''}</span><span>薬を飲んだ</span></button>`;
     foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
-  } else if (key === 'pet') {
-    const st = petOn() ? petStats() : null;
-    body = `<div class="np">${st ? `<div class="np-pet">${petBodyHTML(st, 88)}</div>` : ''}<div class="np-bubble${n.petBusy ? ' busy' : ''}">${n.petBusy ? `<span class="thinking">${esc(st ? petName(st) : 'ペット')}が今日を読んでいる</span>` : n.comment ? petRich(n.comment) : ''}</div>${st ? `<div class="np-name">${esc(petName(st))}</div>` : ''}</div>
-      ${n.petErr && !n.petBusy ? `<div class="faint" style="font-size:12px;margin-top:8px">${esc(n.petErr)}</div>` : ''}
-      ${n.name && !n.petBusy ? `<div class="faint" style="font-size:12px;margin-top:8px;text-align:center">今日の星座の名前：<span class="cname" style="font-size:16px;color:var(--fg)">${esc(n.name)}</span></div>` : ''}`;
-    foot = `<span class="spacer"></span>${n.petErr && !n.petBusy && typeof window.daylogChat === 'function' ? '<button class="btn" data-act="nightPetAgain">もう一度</button>' : ''}<button class="btn primary" data-act="nightNext" ${n.petBusy ? 'disabled' : ''}>星座を見る</button>`;
   } else if (key === 'star') {
     const quiet = day.mode === 'rest' && S.settings.restQuiet;
     body = `<div class="rise ${quiet ? 'static' : ''}" id="rise"><canvas id="rise-canvas" aria-label="今日の星座"></canvas><div class="nm">${esc(n.name || `${shortLabel(d)}の星座`)}</div></div>
@@ -203,11 +169,9 @@ A.nightNext = () => {
   if (key === 'close' || key === 'check') saveNightPartial();
   n.step++;
   if (nightKey(n) === 'goals' && getDay(n.date).mode === 'rest') n.step++;
-  if (nightKey(n) === 'pet' && !n.comment) nightPetComment();
   render();
 };
 A.nightQuick = () => { saveNightPartial(); S.night.step = nightStepOf('check'); render(); };
-A.nightPetAgain = () => { const n = S.night; if (!n) return; n.comment = ''; nightPetComment(); };
 A.planAdd = id => {
   const t = S.tasks[id]; if (!t) return; const n = S.night;
   n.plan.push({ id: uid(), taskId: id, title: t.title, start: nextSlot(), minutes: (WEIGHTS[t.weight] && WEIGHTS[t.weight].min) || t.minutes || 60 }); n.check = null; render();

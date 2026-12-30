@@ -140,8 +140,7 @@ function goalRow(g) {
 }
 /* ── タイマー（タスクの画面の右上から開く。全画面。端末ごとに覚え、閉じても・開き直しても進み続ける） ── */
 const TM_KEY = 'daylog-timer';
-// pw：ペットと作業の約束から始めたとき、その約束の日付（終わったら自動で記録し、ペットが一言いう）
-const TM = Object.assign({ state: 'idle', dur: 900, purpose: '', endAt: 0, left: 0, spent: 0, early: false, sound: true, logged: false, pw: null }, (() => { try { return JSON.parse(localStorage.getItem(TM_KEY)) || {}; } catch (_) { return {}; } })());
+const TM = Object.assign({ state: 'idle', dur: 900, purpose: '', endAt: 0, left: 0, spent: 0, early: false, sound: true, logged: false }, (() => { try { return JSON.parse(localStorage.getItem(TM_KEY)) || {}; } catch (_) { return {}; } })());
 // 閉じていても終わりを知らせるため、動いているタイマーの終わりの時刻を timer/<この端末> に置く（サーバーの daylog-push が通知を送る）
 const TM_DEV = (() => { try { let v = localStorage.getItem('daylog-dev'); if (!v) { v = 'd' + Math.random().toString(36).slice(2, 10); localStorage.setItem('daylog-dev', v); } return v; } catch (_) { return 'd0'; } })();
 let tmSynced = '';
@@ -152,7 +151,7 @@ function tmSync() {
   const key = JSON.stringify(doc); if (key === tmSynced) return; tmSynced = key;
   putDoc('timer/' + TM_DEV, { ...doc, at: Date.now() });
 }
-const tmSave = () => { try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); } catch (_) {} tmSync(); pwTmSync(); };
+const tmSave = () => { try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); } catch (_) {} tmSync(); };
 const tmLeft = () => (TM.state === 'run' ? Math.max(0, (TM.endAt - Date.now()) / 1000) : TM.state === 'pause' ? TM.left : TM.state === 'done' ? 0 : TM.dur);
 const tmFmt = sec => { const t = Math.ceil(sec - 0.001), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), ss = t % 60; return h ? `${h}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; };
 const tmMin = sec => (sec < 60 ? `${Math.max(1, Math.round(sec))}秒` : sec >= 3600 && sec % 3600 === 0 ? `${sec / 3600}時間` : sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.round(sec % 3600 / 60)}分` : `${Math.round(sec / 60)}分`);
@@ -161,8 +160,6 @@ const TM_ICON = lu('timer', 16);
 // 右上のボタン：タスクの画面ではいつも出す。ほかの画面では、タイマーが動いている間だけ残り時間を小さく出す
 function timerChipHTML() {
   const active = TM.state !== 'idle';
-  // この端末のタイマーが空でも、ペットと作業の約束が作業中なら、どの画面からでも戻れるようにする（開き直し・ほかの端末）
-  if (!active) { const d = today(); if (pwPhase(d) === 'run') return `<button class="night-btn tm-btn on run${S.view !== 'tasks' ? ' mini' : ''}" data-act="pwResume" data-arg="${d}" aria-label="ペットと作業のタイマーに戻る">${lu('heart', 14)}作業中</button>`; }
   if (S.view !== 'tasks' && !active) return '';
   const label = TM.state === 'done' ? '終了' : active ? `<span class="mono" id="tm-chip-t">${tmFmt(tmLeft())}</span>` : (S.view === 'tasks' ? 'タイマー' : '');
   return `<button class="night-btn tm-btn ${active ? 'on ' + TM.state : ''}${S.view !== 'tasks' ? ' mini' : ''}" data-act="timerOpen" aria-label="タイマーを開く${active ? '（' + (TM.state === 'done' ? '終了' : '残り ' + tmFmt(tmLeft())) + '）' : ''}">${TM_ICON}${label}</button>`;
@@ -204,7 +201,7 @@ function timerHTML() {
     else bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を記録できる）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋1', '1分のばす', '', 60)}</div>`;
   }
   return `<div class="overlay tm" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${tmBtn('timerClose', TMI.back, '戻る', 'flat')}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
-    <div class="tm-body"><div class="tm-head">${top}</div>${ring}${TM.pw ? pwTimerPetHTML() : ''}<div class="tm-foot">${bottom}</div></div></div>`;
+    <div class="tm-body"><div class="tm-head">${top}</div>${ring}<div class="tm-foot">${bottom}</div></div></div>`;
 }
 let tmTimer = 0, tmAudio = null, tmLock = null;
 function tmPaint() { // 毎秒の更新は、画面を作り直さずに数字と円だけ書きかえる
@@ -234,10 +231,8 @@ function tmFinish(live) {
   clearInterval(tmTimer); tmTimer = 0; TM.state = 'done'; TM.left = 0; TM.spent = TM.dur; TM.early = false; TM.logged = false; tmSave();
   if (live) fx('tmdone');
   if (live) { tmChime(); try { if (navigator.vibrate) navigator.vibrate([200, 120, 200]); } catch (_) {} S.timerOpen = true; }
-  pwAutoLog(); // ペットと作業：最後まで終わったら、✓を押さなくても記録に残す
   tmWake(); render();
 }
-function pwAutoLog() { if (TM.pw && TM.state === 'done' && !TM.early && !TM.logged && canWrite()) A.timerLog(); }
 A.timerOpen = () => { S.timerOpen = true; render(); tmWake(); if (TM.state === 'idle') setTimeout(() => { const el = $('#tm-purpose'); if (el && !el.value) el.focus(); }, 60); };
 A.timerClose = () => { S.timerOpen = false; render(); tmWake(); };
 A.timerSet = v => { if (TM.state !== 'idle') return; TM.dur = Number(v); tmSave(); render(); };
@@ -247,7 +242,7 @@ A.timerStart = () => {
   const purpose = String(S.drafts['tm-purpose'] || '').trim();
   if (!purpose) { shake($('#tm-purpose')); const n = $('#tm-need'); if (n) { n.hidden = false; n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } return; }
   try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !tmAudio) tmAudio = new AC(); if (tmAudio && tmAudio.state === 'suspended') tmAudio.resume(); } catch (_) {}
-  Object.assign(TM, { state: 'run', purpose, endAt: Date.now() + TM.dur * 1000, logged: false, pw: null }); delete S.drafts['tm-purpose']; tmSave(); tmRun(); render();
+  Object.assign(TM, { state: 'run', purpose, endAt: Date.now() + TM.dur * 1000, logged: false }); delete S.drafts['tm-purpose']; tmSave(); tmRun(); render();
 };
 A.timerPause = () => {
   if (TM.state === 'run') { TM.left = tmLeft(); TM.state = 'pause'; clearInterval(tmTimer); tmTimer = 0; }
@@ -257,9 +252,7 @@ A.timerPause = () => {
 A.timerAdd = v => { fx('tmadd'); const n = Number(v); if (TM.state === 'run') TM.endAt += n * 1000; else if (TM.state === 'pause') TM.left += n; else return; TM.dur += n; tmSave(); render(); };
 A.timerReset = () => {
   clearInterval(tmTimer); tmTimer = 0; S.drafts['tm-purpose'] = TM.state === 'done' ? '' : TM.purpose;
-  // ペットと作業を記録せずに閉じたときは、約束を「待っている」に戻すだけ（失敗にはしない。時間内ならまた始められる）
-  if (TM.pw && !TM.logged) { const p = pwOf(TM.pw); if (p && p.state === 'run') patchDay(TM.pw, { pw: { ...p, state: 'wait', startAt: null, tm: null } }); }
-  Object.assign(TM, { state: 'idle', endAt: 0, left: 0, spent: 0, early: false, logged: false, pw: null }); tmSave(); tmWake(); render();
+  Object.assign(TM, { state: 'idle', endAt: 0, left: 0, spent: 0, early: false, logged: false }); tmSave(); tmWake(); render();
 };
 // 途中でやめる：やった分（決めた時間−残り）を出して、記録に残すか選べる。止めただけなので「続ける」もできる
 A.timerStop = () => {
@@ -268,15 +261,12 @@ A.timerStop = () => {
   Object.assign(TM, { state: 'done', left, spent: Math.max(0, Math.round(TM.dur - left)), early: left > 0.5, logged: false }); tmSave(); tmWake(); render();
 };
 A.timerResume = () => { if (TM.state !== 'done' || !TM.early || TM.logged || TM.left <= 0) return; Object.assign(TM, { state: 'run', endAt: Date.now() + TM.left * 1000, early: false, logged: false }); tmSave(); tmRun(); render(); };
-A.timerAgain = () => { Object.assign(TM, { state: 'run', endAt: Date.now() + TM.dur * 1000, spent: 0, early: false, logged: false, pw: TM.logged ? null : TM.pw }); tmSave(); tmRun(); render(); };
+A.timerAgain = () => { Object.assign(TM, { state: 'run', endAt: Date.now() + TM.dur * 1000, spent: 0, early: false, logged: false }); tmSave(); tmRun(); render(); };
 A.timerSound = () => { TM.sound = !TM.sound; tmSave(); render(); };
 A.timerLog = () => {
   if (TM.state !== 'done' || TM.logged) return;
-  // ペットと作業：ほかの端末でもう記録していたら、2つめは足さない
-  if (TM.pw && pwOf(TM.pw) && pwOf(TM.pw).state === 'done') { TM.logged = true; tmSave(); render(); return; }
   const d = today(), day = getDay(d); const id = uid();
-  patchDay(d, { entries: [...(day.entries || []), { id, t: Date.now(), text: `⏱ ${TM.purpose}（${tmMin(TM.spent || TM.dur)}${TM.early ? ` / 予定${tmMin(TM.dur)}` : ''}）`, ...(TM.pw ? { pw: true } : {}) }] });
-  if (TM.pw) pwLogged(TM.pw, id, TM.spent || TM.dur, TM.early); // ペットと作業：守れた（途中でやめても、記録したら守れた）
+  patchDay(d, { entries: [...(day.entries || []), { id, t: Date.now(), text: `⏱ ${TM.purpose}（${tmMin(TM.spent || TM.dur)}${TM.early ? ` / 予定${tmMin(TM.dur)}` : ''}）` }] });
   TM.logged = true; fx('tmlog'); tmSave(); render();
 };
 // 開き直したとき：動いていたタイマーを続ける（もう時間が過ぎていたら「終了」にする）
