@@ -1,4 +1,4 @@
-// Daylog の通知係：毎分呼ばれ、予定の15分前・就寝目安の45分前・タイマーの終わり・まだの約束（18時）・PCの自動シャットダウンに、ホーム画面のDaylogへ直接通知（Web Push）を送る
+// Daylog の通知係：毎分呼ばれ、予定の15分前・寝る時刻の45分前・タイマーの終わり・まだの約束（18時）・PCの自動シャットダウンに、ホーム画面のDaylogへ直接通知（Web Push）を送る
 // ・タイマー：画面が timer/<端末> に終わりの時刻を置く。次の1分以内に終わるものは、その秒に合わせて送る（EdgeRuntime.waitUntil）
 // ・毎分の呼び出しは データベースの pg_cron から（合言葉 x-cron-secret 付き。合言葉と通知の鍵は push_keys 表）
 // ・ログインした本人からの { action: "test" } は、テストの通知を送る
@@ -131,7 +131,7 @@ async function runFor(uid: string, now: number, dry: boolean) {
   const evlog = day.evlog || {};
   // 予定の15分前
   for (const e of await upcomingEvents(uid, settings, now)) {
-    if (/^(🌙|☀)/.test(e.title)) continue; // 就寝目安は下で、起きる予定は通知しない
+    if (/^(🌙|☀)/.test(e.title)) continue; // 寝る時刻は下で、起きる予定は通知しない
     const l = evlog[`${e.cal}|${e.id}`]; if (l && (l.canceled || l.endedAt)) continue;
     const fire = e.start - EVENT_BEFORE * M;
     if (now >= fire && now < fire + LATE_OK * M && e.start > now - M) {
@@ -141,12 +141,12 @@ async function runFor(uid: string, now: number, dry: boolean) {
       if (!dry && await once(uid, `ev:${e.cal}:${e.id}:${e.start}`)) await sendTo(uid, msg);
     }
   }
-  // 就寝目安の45分前（休養の日・夜モードを終えた日・通知オフの日は出さない）
+  // 寝る時刻の45分前（休養の日・夜モードを終えた日・通知オフの日は出さない）
   const bt = day.bedtime;
   if (bt && bt.time && settings.bedtimeNotify !== false && day.mode !== "rest" && !(day.close && day.close.done)) {
     const at = slot(d, bt.time), fire = at - BED_BEFORE * M;
     if (now >= fire && now < fire + LATE_OK * M) {
-      const msg = { title: "🌙 就寝の目安まであと45分", body: `目安は${bt.time}。そろそろ切り上げる準備を。`, tag: `bed-${d}`, url: "./" };
+      const msg = { title: "🌙 寝る時刻まであと45分", body: `${bt.time}に寝る。そろそろ切り上げる準備を。`, tag: `bed-${d}`, url: "./" };
       out.push(msg);
       if (!dry && await once(uid, `bed:${d}:${bt.time}`)) await sendTo(uid, msg);
     }
@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u || !u.user) return json({ error: { code: "not_signed_in" } }, 401);
     if (b.action === "test") {
-      const sent = await sendTo(u.user.id, { title: "Daylog", body: `テストの通知（${hm(now)}）。ここに予定と就寝目安の通知が来る。`, tag: "test", url: "./" });
+      const sent = await sendTo(u.user.id, { title: "Daylog", body: `テストの通知（${hm(now)}）。ここに予定と寝る時刻の通知が来る。`, tag: "test", url: "./" });
       return json({ sent });
     }
     return json({ error: { code: "bad_request" } }, 400);

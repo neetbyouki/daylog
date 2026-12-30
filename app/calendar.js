@@ -41,11 +41,11 @@ async function loadEvents(d, force) {
   if (!failedAll) cleanBedDupes(d, st.list);
   if (!err) snapEvents(d, st.list);
 }
-// 同じ夜に「🌙 就寝の目安」が2つ以上あったら、記録が指している1つだけ残して消す（以前の不具合で増えた分の片付け）
+// 同じ夜に「🌙 寝る時刻」（前の名前「🌙 就寝の目安」）が2つ以上あったら、記録が指している1つだけ残して消す（以前の不具合で増えた分の片付け）
 let bedCleaning = false;
 async function cleanBedDupes(d, list) {
   const bt = getDay(d).bedtime; if (bedCleaning || !canWrite() || d !== today() || !bt || !bt.eventId) return;
-  const beds = list.filter(e => e.cal === 'app' && e.title === '🌙 就寝の目安');
+  const beds = list.filter(e => e.cal === 'app' && BED_TITLES.includes(e.title));
   if (beds.length < 2 || !beds.some(e => e.id === bt.eventId)) return;
   bedCleaning = true;
   try { for (const e of beds) if (e.id !== bt.eventId) { try { await deleteEvent(e.id); } catch (_) {} } }

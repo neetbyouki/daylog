@@ -246,7 +246,7 @@ A.nightFinish = async () => {
   recordBedActual(d, now);
 };
 // 夜モードを終えた時刻を「実際に寝た時刻」として記録する。
-// .｡oOの「🌙 就寝の目安」はその時刻へ動かして「🌙 就寝」にする（予定がなければ記録として1つ作る）
+// .｡oOの「🌙 寝る時刻」はその時刻へ動かして「🌙 就寝」にする（予定がなければ記録として1つ作る）
 const BED_DONE_TITLE = '🌙 就寝';
 async function recordBedActual(d, at) {
   const bt = getDay(d).bedtime || {};
@@ -254,7 +254,7 @@ async function recordBedActual(d, at) {
   pushPCConfig();
   if (!S.mcp || !canWrite()) return;
   const start = new Date(at), end = new Date(at + 15 * 6e4);
-  const desc = `Daylogの就寝記録（夜モードを終えた時刻）${bt.time ? `。目安は${bt.time}` : ''}`;
+  const desc = `Daylogの就寝記録（夜モードを終えた時刻）${bt.time ? `。決めた寝る時刻は${bt.time}` : ''}`;
   try {
     let id = bt.eventId && bt.eventId !== 'unknown' ? bt.eventId : null;
     if (!id) { const found = await findBedEvents(d); id = found && found[0] || null; }

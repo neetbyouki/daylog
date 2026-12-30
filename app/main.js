@@ -75,7 +75,7 @@ function runDaily() {
     else S.sheet = { kind: 'first' };
     patchSettings({ lastOpenDay: d, lastOpenAt: Date.now() });
   }
-  if (S.sample) maybeBed();
+  maybeBed(); // 今日の寝る時刻（設定の時刻）を置く
 }
 setInterval(() => {
   const d = today();

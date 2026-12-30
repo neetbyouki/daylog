@@ -1,4 +1,4 @@
-// Daylog 本体の部品：今日：今日の画面（終日・今日の流れ・記録を書く）、就寝の目安、予定の終了・キャンセル、時刻の手直し、朝の予定
+// Daylog 本体の部品：今日：今日の画面（終日・今日の流れ・記録を書く）、寝る時刻、予定の終了・キャンセル、時刻の手直し、朝の予定
 // ・読み込む順は app/parts.json。全部を1つにつないで、1つの関数の中で動かす（boot.js／tools/build_claude.py）
 
 /* ───────── Claude ───────── */
@@ -26,37 +26,12 @@ function entriesText(d, max = 30) {
   return (getDay(d).entries || []).slice(-max).map(e => `${hm(e.t)} ${e.nap ? '[💤昼寝] ' : ''}${e.text || ''}${e.mood ? ` (気分${e.mood})` : ''}${e.body ? ` (体調${e.body})` : ''}`).join('\n') || '（記録なし）';
 }
 
-function bedtimeFallback(d) {
-  const prev = sleepAt(addDays(d, -1));
-  let m = 180; // 3:00
-  if (prev) { const late = minFromDayStart(addDays(d, -1), prev); if (late >= 1320) m = 120; else if (late >= 1260) m = 150; }
-  const naps = (getDay(d).entries || []).filter(e => e.nap).length;
-  if (naps) m = Math.min(240, m + 30);
-  if (isCraftDay(d)) m = Math.max(m, 120);
-  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-}
-function clampBed(t) {
-  if (!/^\d{1,2}:\d{2}$/.test(t || '')) return null;
-  let m = hmToMin(t); if (m >= 720) return '02:00'; // 夕方〜深夜は2時に寄せる
-  m = clamp(m, 120, 240); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-}
-async function proposeBedtime(d, manual) {
-  const day = getDay(d); const fb = bedtimeFallback(d);
-  if (!claudeReady()) { if (!day.bedtime || manual) patchDay(d, { bedtime: { time: fb, reason: '前の晩の就寝時刻と昼寝の記録から計算した目安。', by: 'calc', at: Date.now() } }).then(() => autoBedEvent(d)); return; }
-  S.busy.bed = true; render();
-  const prev = sleepAt(addDays(d, -1));
-  const prompt = `今夜の就寝目標を1つ決めて。\nルール: 2:00〜4:00の間で決める。前の晩に遅く寝たら今夜は早めにする。昼寝をした日は少し遅めでもいい。体調が悪い日は無理に早めない。参加型（22時〜1時）がある日は1時より後にする。\n` +
-    `データ:\n- 前の晩に寝た時刻: ${prev ? hm(prev) : '不明'}\n- 今日起きた時刻: ${wakeAt(d) ? hm(wakeAt(d)) : '不明'}\n- 体調モード: ${day.mode ? MODES[day.mode].label : '未設定'}\n- 今日は参加型（22時〜1時）がある日: ${isCraftDay(d) ? 'はい' : 'いいえ'}\n- 参考の計算値: ${fb}\n- 今日の記録:\n${entriesText(d, 15)}\n` +
-    `JSONだけで返して: {"time":"HH:MM","reason":"理由を1文、45字以内"}`;
-  try {
-    const r = await askJSON(prompt, 'default', manual ? false : undefined);
-    const t = clampBed(r && r.time) || fb;
-    await patchDay(d, { bedtime: { ...(getDay(d).bedtime || {}), time: t, reason: String((r && r.reason) || '').slice(0, 80), by: 'claude', at: Date.now() } });
-    schedulePCPush(); autoBedEvent(d);
-  } catch (e) {
-    const m = claudeErr(e); if (m) toast(m);
-    if (!getDay(d).bedtime) await patchDay(d, { bedtime: { time: fb, reason: '前の晩の就寝時刻と昼寝の記録から計算した目安。', by: 'calc', at: Date.now() } });
-  } finally { S.busy.bed = false; render(); autoBedEvent(d); }
+/* 寝る時刻（2026-12-30〜）：自分で決める。設定の「寝る時刻」がその日の寝る時刻になり、今日の分は今日の流れの🌙の行から変えられる
+   前は「目安」を計算や Claude で出していたが、毎日ほぼ同じで当てにならなかったのでやめた */
+const bedSetting = () => (/^\d{2}:\d{2}$/.test(S.settings.bedTime || '') ? S.settings.bedTime : '02:30');
+async function setBedtime(d, time, by) {
+  await patchDay(d, { bedtime: { ...(getDay(d).bedtime || {}), time, by, at: Date.now(), reason: null } });
+  schedulePCPush(); autoBedEvent(d);
 }
 const SUG = {
   good: { k: 'プラスの一言', ask: '今日の体調モードは「好調」。今日の調子を活かせるプラスの提案を1つだけ。1〜2文、70字以内。' },
@@ -120,7 +95,7 @@ function alldayHTML(d) {
     return `<button class="ad" style="--c:${c.color}" data-act="calOpen" data-arg="${x.cal}|${esc(x.id)}" aria-label="終日の予定：${esc(x.title)}${more ? '（' + more + '）' : ''}・${esc(c.name)}"><i class="ad-bar" aria-hidden="true"></i><span class="ad-t">${esc(x.title)}</span>${more ? `<span class="ad-n mono">${more}</span>` : ''}<span class="ad-c" aria-hidden="true">${esc(c.name)}</span></button>`;
   }).join('')}</div></div>`;
 }
-// Claudeの一言（Claudeが使えるときだけ）。就寝の目安は今日の流れの最後の行に出す
+// Claudeの一言（Claudeが使えるときだけ）。寝る時刻は今日の流れの最後の行に出す
 function claudeCard(d) {
   if (!claudeReady()) return '';
   const day = getDay(d); const mode = day.mode; if (!mode) return '';
@@ -162,7 +137,7 @@ function entryEditor(e) {
   return `<div class="ee"><textarea class="field" id="ee-text" data-draft rows="2" aria-label="記録を直す">${esc(draft('ee-text', e.text || ''))}</textarea>
     <div class="ee-row">${sel('mood', '気分')}${sel('body', '体調')}<label class="ee-f"><input type="checkbox" id="ee-nap" ${draft('ee-nap', e.nap ? 'on' : '') ? 'checked' : ''} data-onchg="eeNap">${lu('bed', 14)}昼寝</label><span class="spacer"></span><button class="btn ghost sm" data-act="entryEditCancel">やめる</button><button class="btn primary sm" data-act="entrySave" data-arg="${e.id}">保存</button></div></div>`;
 }
-// 就寝・就寝の目安の予定（今日の流れでは控えめな1行にする。時間の幅は持たせない）
+// 就寝・寝る時刻の予定（今日の流れでは控えめな1行にする。時間の幅は持たせない）
 const isBedEv = x => /^🌙\s*就寝/.test(x.title || '');
 // 予定の名前：先頭の 🌙／☀（Daylogが入れる予定の印）はアイコンにする。カレンダーの名前そのものは変えない
 function evTitleHTML(title) {
@@ -182,19 +157,18 @@ const gapPx = (mins, fut, gameIn) => {
   if (fut) return mins < 45 ? 32 : mins < 90 ? 40 : mins < 180 ? 48 : 64;
   return mins < 60 ? 16 : 24;
 };
-// 就寝の行の右側：目安の考え直し・通知の印・目安との差（夜モードの後）
+// 就寝の行の右側：寝る時刻を変える・通知の印・寝る時刻との差（夜モードの後）
 function bedSideHTML(d, done) {
   if (d !== today()) return '';
   const day = getDay(d); const bt = day.bedtime; const out = [];
   if (done) {
     const act = (bt && bt.actual) || closedAt(d);
-    if (act && bt && bt.time) { const diff = Math.round((act - slotDate(d, bt.time).getTime()) / 6e4); out.push(`<span class="fl-sub">${Math.abs(diff) < 5 ? '目安どおり' : diff > 0 ? `目安+${fmtMin(diff)}` : `目安−${fmtMin(-diff)}`}</span>`); }
+    if (act && bt && bt.time) { const diff = Math.round((act - slotDate(d, bt.time).getTime()) / 6e4); out.push(`<span class="fl-sub">${Math.abs(diff) < 5 ? '決めた時刻どおり' : diff > 0 ? `決めた時刻+${fmtMin(diff)}` : `決めた時刻−${fmtMin(-diff)}`}</span>`); }
     if (act) out.push(fixBtn('sleep:' + d, '寝た時刻を直す'));
     return out.join('');
   }
   if (bt && bt.eventId && day.mode !== 'rest') out.push(`<span class="bell" data-tip="45分前に通知" aria-label="45分前に通知">${ICON.bell}</span>`);
-  if (S.busy.bed) out.push('<span class="thinking fl-sub">考え中</span>');
-  else if (bt) out.push(`<button class="iconbtn sm" data-act="proposeBed" aria-label="目安を出し直す" title="目安を出し直す">${ICON.reload}</button>`);
+  if (bt && !closedAt(d)) out.push(fixBtn('bed:' + d, '今日の寝る時刻を変える'));
   return out.join('');
 }
 // o.ro：見るだけ（カレンダーの月の画面で選んだ日の流れ。記録の⋯・時刻の直し・予定の⋯は出さない）、o.title：見出し
@@ -220,7 +194,7 @@ function timelineHTML(d, o = {}) {
   }
   const rng = dayRange(d, timed, loose);
   const games = gameSessions(d); // ゲームをした時間（重ねる帯）
-  if (rng && games.length) rng.to = Math.max(rng.to, ...games.map(g => g.to)); // 就寝の目安より後までゲームをしていたら、その分まで流れを伸ばす
+  if (rng && games.length) rng.to = Math.max(rng.to, ...games.map(g => g.to)); // 寝る時刻より後までゲームをしていたら、その分まで流れを伸ばす
   const ongoing = timed.filter(isOn);
   const y = addDays(d, -1);
   const prevSleep = rng && rng.wake ? sleepAt(y) : null;
@@ -280,8 +254,8 @@ function timelineHTML(d, o = {}) {
     } else if (r.kind === 'en') {
       lis.push(`<li class="fl ${r.e.pr || r.e.sd ? 'fl-yk' : 'fl-en'}${fxc('ent' + r.e.id, 'new')}" data-ts="${r.e.t}"><time>${hm(r.e.t)}</time><div class="c2">${itemBody(r.e, ro)}</div></li>`);
     } else if (r.kind === 'bed') {
-      const x = r.x; const key = x.cal + '|' + x.id; const done = !/目安/.test(x.title);
-      lis.push(`<li class="fl fl-bed${done ? ' done' : ''}" data-ts="${x.start}"><time>${hm(x.start)}</time><div class="c2"><span class="fl-lb bl-t" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}>${lu('moon', 14)}${done ? '就寝' : '就寝の目安'}</span>${ro ? '' : done && S.timeFix && S.timeFix.key === 'sleep:' + d ? timeFixHTML() : bedSideHTML(d, done)}</div></li>`);
+      const x = r.x; const key = x.cal + '|' + x.id; const done = !/目安|寝る時刻/.test(x.title);
+      lis.push(`<li class="fl fl-bed${done ? ' done' : ''}" data-ts="${x.start}"><time>${hm(x.start)}</time><div class="c2"><span class="fl-lb bl-t" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}>${lu('moon', 14)}${done ? '就寝' : '寝る時刻'}</span>${ro ? '' : S.timeFix && S.timeFix.key === (done ? 'sleep:' : 'bed:') + d ? timeFixHTML() : bedSideHTML(d, done)}</div></li>`);
     } else {
       const x = r.x; const c = calOf(x.cal); const key = x.cal + '|' + x.id; const on = isOn(x);
       const list = (kids.get(key) || []).sort((a, b) => a.t - b.t);
@@ -300,14 +274,14 @@ function timelineHTML(d, o = {}) {
     }
     mark = Math.max(mark, r.t, r.busy || 0);
   }
-  // 最後の行から寝るまで。就寝の予定がないときは、目安（夜モードの後は寝た時刻）の行を出す
+  // 最後の行から寝るまで。就寝の予定がないときは、寝る時刻（夜モードの後は寝た時刻）の行を出す
   const bedRow = rows.some(r => r.kind === 'bed');
   const bt = getDay(d).bedtime; const closed = closedAt(d);
   if (rng && rng.to > mark) lis.push(gapLI(mark, rng.to));
   if (!bedRow && rng) {
     const act = closed ? ((bt && bt.actual) || closed) : null;
     if (act) lis.push(`<li class="fl fl-bed done" data-ts="${act}"><time>${hm(act)}</time><div class="c2"><span class="fl-lb bl-t">${lu('moon', 14)}就寝</span>${ro ? '' : S.timeFix && S.timeFix.key === 'sleep:' + d ? timeFixHTML() : bedSideHTML(d, true)}</div></li>`);
-    else if (bt && bt.time && Math.abs(slotDate(d, bt.time).getTime() - rng.to) < 6e4) lis.push(`<li class="fl fl-bed" data-ts="${rng.to}"><time>${bt.time}</time><div class="c2"><span class="fl-lb bl-t">${lu('moon', 14)}就寝の目安</span>${ro ? '' : bedSideHTML(d, false)}</div></li>`);
+    else if (bt && bt.time && Math.abs(slotDate(d, bt.time).getTime() - rng.to) < 6e4) lis.push(`<li class="fl fl-bed" data-ts="${rng.to}"><time>${bt.time}</time><div class="c2"><span class="fl-lb bl-t">${lu('moon', 14)}寝る時刻</span>${ro ? '' : S.timeFix && S.timeFix.key === 'bed:' + d ? timeFixHTML() : bedSideHTML(d, false)}</div></li>`);
   }
   // ゲームをした時間は、その時間の上に重ねるうすいオレンジの帯（予定にもかぶる）。位置は描いたあとに gameLinesLayout() が決める
   h += `<ul class="flow${games.length ? ' has-games' : ''}${ro ? ' ro' : ''}" data-day="${d}">${lis.join('')}</ul>`;
@@ -339,20 +313,20 @@ function gameLinesFor(ul) { // ゲームの帯（今日の画面と、カレン�
   };
   // うすいオレンジの帯を、その時間の上に重ねる（予定のカードにもかぶる）。右下に「🎮 名前 長さ」の札
   const now = Date.now(); const isToday = d === today(); let lastChip = -1e9;
-  // 就寝の目安（その日の目安の時刻。なければ「🌙 就寝の目安」の予定の始まり）。過ぎてからの部分は帯を濃く
-  const bt = getDay(d).bedtime; const bedEv = effEvents(d).find(x => !x.canceled && /^🌙\s*就寝の目安/.test(x.title || ''));
+  // 寝る時刻（その日の寝る時刻。なければ「🌙 寝る時刻」の予定の始まり）。過ぎてからの部分は帯を濃く
+  const bt = getDay(d).bedtime; const bedEv = effEvents(d).find(x => !x.canceled && /^🌙\s*(就寝の目安|寝る時刻)/.test(x.title || ''));
   const target = bt && bt.time ? slotDate(d, bt.time).getTime() : bedEv ? bedEv.start : null;
   for (const g of games) {
     const y1 = yAt(g.from), y2 = Math.max(y1 + 26, yAt(g.to)); const live = isToday && now - g.to < 7 * 6e4;
     const dur = durText(g.min * 6e4);
     const lateFrom = target && g.to > target ? Math.max(g.from, target) : null;
-    const lateTxt = lateFrom ? `\nうち就寝の目安（${hm(target)}）を過ぎてから ${durText(g.to - lateFrom)}` : '';
+    const lateTxt = lateFrom ? `\nうち寝る時刻（${hm(target)}）を過ぎてから ${durText(g.to - lateFrom)}` : '';
     const tip = `${g.name}\n${hm(g.from)}〜${live ? 'いま' : hm(g.to)}（${dur}${live ? '・続いている' : ''}）${lateTxt}`;
     const band = document.createElement('div');
     band.className = 'gm-band' + (live ? ' live' : ''); band.setAttribute('aria-hidden', 'true');
     band.style.top = y1 + 'px'; band.style.height = (y2 - y1) + 'px';
     ul.appendChild(band);
-    if (lateFrom) { // 目安を過ぎてからの部分：同じ帯の上に、もう一段濃い帯を重ねる
+    if (lateFrom) { // 寝る時刻を過ぎてからの部分：同じ帯の上に、もう一段濃い帯を重ねる
       const ly = Math.max(y1, Math.min(y2, yAt(lateFrom)));
       if (y2 - ly >= 2) { const late = document.createElement('div'); late.className = 'gm-band late'; late.setAttribute('aria-hidden', 'true'); late.style.top = ly + 'px'; late.style.height = (y2 - ly) + 'px'; ul.appendChild(late); }
     }
@@ -414,7 +388,7 @@ function bellHTML(x) {
   if (n.status === 'sent') return `<span class="bell sent" data-tip="${esc(`${n.sentAt ? hm(Date.parse(n.sentAt)) : at}に通知を送った`)}">${lu('bell', 14)}${lu('check', 12)}</span>`;
   return `<span class="bell" data-tip="${esc(`${at}にスマホへ通知する予定`)}">${ICON.bell}</span>`;
 }
-// 時の線を引く範囲：起きた時刻〜就寝の目安（夜モード後はその時刻）。今日はそれを過ぎても「いま」まで伸ばす
+// 時の線を引く範囲：起きた時刻〜寝る時刻（夜モード後はその時刻）。今日はそれを過ぎても「いま」まで伸ばす
 function dayRange(d, timed, loose) {
   const day = getDay(d); const now = Date.now(); const isToday = d === today();
   const wake = wakeAt(d);
@@ -440,12 +414,11 @@ A.setMode = async m => {
   await patchDay(d, patch);
   if (m !== day.mode) { modeSuggestion(d, m); maybeBed(true); schedulePCPush(); if (m === 'rest') dropBedEvent(d); else autoBedEvent(d); }
 };
-const bedTried = {};
-function maybeBed(modeChanged) {
+// 今日の寝る時刻がまだなら、設定の寝る時刻を置く（前の「目安」が残っている今日の分も、設定の時刻に置きかえる）
+function maybeBed() {
   const d = today(); const day = getDay(d);
-  if (!S.ready || !day.mode || S.busy.bed || closedAt(d)) return;
-  if (!day.bedtime) { proposeBedtime(d); return; }
-  if (day.bedtime.by === 'calc' && claudeReady() && (modeChanged || !bedTried[d])) { bedTried[d] = true; proposeBedtime(d); }
+  if (!S.ready || !day.mode || closedAt(d)) return;
+  if (!day.bedtime || !day.bedtime.time || day.bedtime.by === 'calc' || day.bedtime.by === 'claude') setBedtime(d, bedSetting(), 'set');
 }
 A.pick = arg => { const [k, v] = arg.split(':'); const n = Number(v); S.comp[k] = S.comp[k] === n ? 0 : n; render(); };
 A.toggleNap = () => { S.comp.nap = !S.comp.nap; render(); };
@@ -470,7 +443,9 @@ function timeFixHTML() {
   return `<span class="timefix" role="group" aria-label="${label}を直す"><span class="faint">${label}</span><input type="time" class="field" id="tf-time" value="${esc(f.value || '')}" aria-label="${label}"><button class="btn primary sm" data-act="timeFixSave">保存</button><button class="btn ghost sm" data-act="timeFixCancel">やめる</button></span>`;
 }
 A.timeFix = key => {
-  const [kind, d] = key.split(':'); const t = kind === 'wake' ? wakeAt(d) : sleepAt(d);
+  const [kind, d] = key.split(':');
+  if (kind === 'bed') { const bt = getDay(d).bedtime; S.timeFix = { key, kind, d, value: (bt && bt.time) || bedSetting() }; render(); setTimeout(() => { const el = $('#tf-time'); if (el) el.focus(); }, 30); return; }
+  const t = kind === 'wake' ? wakeAt(d) : sleepAt(d);
   S.timeFix = { key, kind, d, value: t ? hm(t) : '' }; render();
   setTimeout(() => { const el = $('#tf-time'); if (el) el.focus(); }, 30);
 };
@@ -479,6 +454,11 @@ A.timeFixSave = async () => {
   const f = S.timeFix; const el = $('#tf-time'); const v = el ? el.value : '';
   if (!f || !/^\d{1,2}:\d{2}$/.test(v)) { toast('時刻を入れてほしい。'); return; }
   S.timeFix = null;
+  if (f.kind === 'bed') {
+    // 今日の寝る時刻だけ変える（設定の毎日の寝る時刻はそのまま）
+    const t = v.padStart(5, '0'); await setBedtime(f.d, t, 'user');
+    toast(`今日の寝る時刻を${t}にした。`); render(); return;
+  }
   if (f.kind === 'wake') {
     // 起きた時刻：その日の朝（6時より前を選んだら、その日の早朝として扱う）
     const [h, m] = v.split(':').map(Number); const t = parseYmd(f.d); t.setHours(h, m, 0, 0);
@@ -510,7 +490,6 @@ A.entryDelete = (id, el) => { if (leaveThen(el, '.fl-en, .fr-k', () => A.entryDe
   toast('記録を消した。', true);
 };
 A.reloadEvents = () => loadEvents(S.view === 'today' ? today() : today(), true);
-A.proposeBed = () => proposeBedtime(today(), true);
 A.evMenu = key => { S.evMenu = S.evMenu === key ? null : key; render(); };
 function findTodayEv(key) { return effEvents(today()).find(x => evKey(x) === key); }
 async function writeEvLog(key, val) {
@@ -545,7 +524,7 @@ A.evRestore = async key => {
 };
 
 A.reSuggest = () => { const d = today(); const mode = getDay(d).mode; if (mode) modeSuggestion(d, mode, true); };
-// 就寝目安が決まったら、自動で.｡oOに「🌙 就寝の目安」を入れる（Claudeの予定済みタスクが45分前にスマホへ通知する）
+// 寝る時刻が決まったら、自動で.｡oOに「🌙 寝る時刻」を入れる（Claudeの予定済みタスクが45分前にスマホへ通知する）
 function autoBedEvent(d) {
   const day = getDay(d); const bt = day.bedtime;
   if (!bt || !S.mcp || !canWrite() || !S.settings.bedtimeNotify || day.mode === 'rest' || S.busy.bedEv || d !== today() || closedAt(d)) return;
@@ -557,13 +536,14 @@ async function dropBedEvent(d) {
   try { await deleteEvent(bt.eventId); } catch (_) {}
   await patchDay(d, { bedtime: { ...getDay(d).bedtime, eventId: null, eventTime: null } }); loadEvents(d, true);
 }
-const BED_TITLE = '🌙 就寝の目安';
-// その夜（論理日の6時〜翌日の昼）の.｡oOにある就寝目安の予定を探す。読めなかったら null
+const BED_TITLE = '🌙 寝る時刻';
+const BED_TITLES = ['🌙 寝る時刻', '🌙 就寝の目安']; // 前の名前の予定も同じものとして扱う
+// その夜（論理日の6時〜翌日の昼）の.｡oOにある寝る時刻の予定を探す。読めなかったら null
 async function findBedEvents(d) {
   try {
     const r = await S.mcp.callTool(CFG.GCAL, 'list_events', { calendarId: CFG.APP_CAL, startTime: isoLocal(dayStart(d)), endTime: isoLocal(new Date(dayStart(addDays(d, 1)).getTime() + 6 * 3600e3)), pageSize: 100, orderBy: 'startTime' }, { cache: { staleTime: 0, gcTime: 60000, refresh: true } });
     const list = (r && r.payload && r.payload.events) || [];
-    return list.filter(e => e && e.status !== 'cancelled' && (e.summary || '').trim() === BED_TITLE).map(e => e.id);
+    return list.filter(e => e && e.status !== 'cancelled' && BED_TITLES.includes((e.summary || '').trim())).map(e => e.id);
   } catch (_) { return null; }
 }
 A.bedEvent = async quiet => {
@@ -581,7 +561,7 @@ A.bedEvent = async quiet => {
     } else if ((!bt.eventId || bt.eventId === 'unknown') && quiet) return; // カレンダーを確かめられないときは、重複を作らないよう自動では入れない
     const evId = getDay(d).bedtime.eventId;
     if (evId && evId !== 'unknown') { await updateEvent(evId, { startTime: isoLocal(start), endTime: isoLocal(end), summary: BED_TITLE, overrideReminders: pushCoversPhone() ? [] : [{ method: 'popup', minutes: 45 }] }); await patchDay(d, { bedtime: { ...getDay(d).bedtime, eventTime: bt.time } }); if (!quiet) toast(`通知を${bt.time}に合わせた。`); }
-    else { const id = await createEvent({ summary: BED_TITLE, start, end, reminder: 45, description: 'Daylogの就寝目安' }); await patchDay(d, { bedtime: { ...getDay(d).bedtime, eventId: id || 'unknown', eventTime: bt.time } }); if (!quiet) toast(`${bt.time}の就寝目安をカレンダーに入れた。45分前に通知が来る。`); }
+    else { const id = await createEvent({ summary: BED_TITLE, start, end, reminder: 45, description: 'Daylogの寝る時刻' }); await patchDay(d, { bedtime: { ...getDay(d).bedtime, eventId: id || 'unknown', eventTime: bt.time } }); if (!quiet) toast(`${bt.time}の就寝目安をカレンダーに入れた。45分前に通知が来る。`); }
     pushPCConfig();
   } catch (e) { if (!quiet) toast(calErr(e)); }
   finally { S.busy.bedEv = false; render(); loadEvents(d, true); }

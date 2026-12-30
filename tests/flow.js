@@ -112,7 +112,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   const lb = late.bands.filter(b => b.late); const lc = late.chips.filter(c => c.late);
   ok('就寝の目安を過ぎてからの部分だけ、濃い帯が重なる', lb.length === 1 && Math.abs(lb[0].top - late.bedTop) < 14 && lb[0].bottom > late.bedTop + 20, JSON.stringify({ lb, bed: late.bedTop }));
   ok('濃い帯の色はふつうの帯より濃い', lb.length === 1 && /26%|0\.26/.test(lb[0].bg) || (lb[0] && lb[0].bg !== late.bands.find(b => !b.late).bg), lb[0] && lb[0].bg.slice(0, 80));
-  ok('その札だけ目印つき・触れると「目安を過ぎてから◯分」', lc.length === 1 && /就寝の目安（02:30）を過ぎてから 40分/.test(lc[0].tip) && late.chips.filter(c => !c.late).every(c => !/過ぎてから/.test(c.tip)), JSON.stringify(lc));
+  ok('その札だけ目印つき・触れると「寝る時刻を過ぎてから◯分」', lc.length === 1 && /寝る時刻（02:30）を過ぎてから 40分/.test(lc[0].tip) && late.chips.filter(c => !c.late).every(c => !/過ぎてから/.test(c.tip)), JSON.stringify(lc));
   ok('ページのエラーなし', errs.length === 0, errs.join(' | '));
   R.forEach(r => console.log(r.join(' '))); const ng = R.filter(r => r[0] === 'NG ').length; console.log(ng ? 'NG ' + ng : 'ALL OK');
   await b.close(); process.exit(ng ? 1 : 0);

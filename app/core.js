@@ -26,6 +26,7 @@ const MODES = {
 };
 const DEFAULTS = {
   wakeTime: '10:00',
+  bedTime: '02:30', // 寝る時刻（毎日の。今日の分は今日の流れの🌙の行から変えられる）
   craftDays: [0, 1, 2, 4, 5],
   cals: { app: true, star: true, i1lz: true, panda: true, holiday: true, main: false },
   calHide: {},

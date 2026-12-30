@@ -77,7 +77,7 @@ function Show-Toast([string]$title, [string]$body) {
   } catch {}
 }
 
-$Version = '2.2'
+$Version = '2.3'
 function Write-Event([string]$msg) {
   try { Add-Content -Path (Join-Path $Base 'events.log') -Value ("{0}`t{1}" -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $msg) -Encoding UTF8 } catch {}
 }
@@ -208,7 +208,7 @@ function Sync-Cloud($cfg) {
     $maxT = [int64](($chunk | ForEach-Object { $_.t } | Measure-Object -Maximum).Maximum)
     Set-Content -Path $SentFile -Value $maxT -Encoding ASCII
   }
-  # 就寝目安などの設定を受け取って、手元の設定に入れる
+  # 寝る時刻などの設定を受け取って、手元の設定に入れる
   $remote = Invoke-Daylog $cfg 'pc_config' @{ p_token = [string]$cfg.deviceToken }
   if ($remote) {
     $local = @{}
@@ -477,7 +477,7 @@ while ($true) {
     }
   } catch {}
 
-  # 就寝の目安の30分前と、その時刻に知らせる
+  # 寝る時刻の30分前と、その時刻に知らせる
   if ($cfg.notify -and $cfg.bedtime -and $cfg.bedtimeDate -and -not (Test-Quiet $cfg)) {
     try {
       $parts = ([string]$cfg.bedtime).Split(':')
@@ -488,8 +488,8 @@ while ($true) {
       $diff = ($target - $now).TotalMinutes
       $k1 = "$($cfg.bedtimeDate) $($cfg.bedtime) 30"
       $k2 = "$($cfg.bedtimeDate) $($cfg.bedtime) 0"
-      if ($diff -le 30 -and $diff -gt 24 -and -not $sent[$k1]) { $sent[$k1] = $true; Show-Toast 'Daylog' ("あと30分で就寝の目安（{0}）。" -f $cfg.bedtime) }
-      if ($diff -le 0 -and $diff -gt -6 -and -not $sent[$k2]) { $sent[$k2] = $true; Show-Toast 'Daylog' ("就寝の目安の{0}になった。夜モードで締められる。" -f $cfg.bedtime) }
+      if ($diff -le 30 -and $diff -gt 24 -and -not $sent[$k1]) { $sent[$k1] = $true; Show-Toast 'Daylog' ("あと30分で寝る時刻（{0}）。" -f $cfg.bedtime) }
+      if ($diff -le 0 -and $diff -gt -6 -and -not $sent[$k2]) { $sent[$k2] = $true; Show-Toast 'Daylog' ("寝る時刻の{0}になった。夜モードで締められる。" -f $cfg.bedtime) }
     } catch {}
   }
 

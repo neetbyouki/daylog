@@ -56,7 +56,8 @@ function settingsView() {
   h += `<h2 class="sec"><span>見た目</span></h2><div class="card settings"><div class="item"><div class="l">画面の見た目</div><div class="seg" role="group" aria-label="画面の見た目"><button data-act="setLook" data-arg="nova" aria-pressed="${look === 'nova'}">新しい見た目</button><button data-act="setLook" data-arg="classic" aria-pressed="${look === 'classic'}">前の見た目</button></div></div><div class="item"><div class="l">画面の動き</div><div class="seg" role="group" aria-label="画面の動き"><button data-act="setMotion" data-arg="full" aria-pressed="${!motionCalm()}">ふつう</button><button data-act="setMotion" data-arg="calm" aria-pressed="${motionCalm()}">控えめ</button></div></div></div>`;
   h += `<h2 class="sec"><span>朝と夜</span></h2><div class="card settings">
     ${pushItemHTML()}
-    ${sw('bedtimeNotify', '就寝目安の通知')}
+    <div class="item"><div class="l">寝る時刻<small>毎日の寝る時刻。今日だけ変えるときは、今日の流れの🌙の行の鉛筆から</small></div><input class="field" type="time" id="bed-time" value="${esc(bedSetting())}" data-onchg="setBedTime" aria-label="寝る時刻"></div>
+    ${sw('bedtimeNotify', '寝る時刻の通知（45分前）')}
     ${sdSettingsHTML()}
     <div class="item"><div class="l">参加型の曜日</div><div class="wd">${WD.map((w, i) => `<button data-act="craftDay" data-arg="${i}" aria-pressed="${(st.craftDays || []).includes(i)}">${w}</button>`).join('')}</div></div>
   </div>`;
@@ -284,3 +285,13 @@ function sdApply(next) {
 }
 A.sdToggle = () => { const b = sdBase(S.settings.autoShutdown); sdApply({ on: !b.on, time: b.time }); };
 A.sdTime = v => { if (!/^\d{2}:\d{2}$/.test(String(v))) return; const b = sdBase(S.settings.autoShutdown); if (v === b.time) return; sdApply({ on: b.on, time: v }); };
+
+// 毎日の寝る時刻を変える。今日の分も、今日だけ変えていなければ同じ時刻にする
+A.setBedTime = v => {
+  v = String(v || ''); if (!/^\d{1,2}:\d{2}$/.test(v)) return; v = v.padStart(5, '0');
+  if (v === bedSetting()) return;
+  patchSettings({ bedTime: v });
+  const d = today(); const bt = getDay(d).bedtime;
+  if (getDay(d).mode && !closedAt(d) && !(bt && bt.by === 'user')) setBedtime(d, v, 'set');
+  toast(`寝る時刻を${v}にした。`);
+};
