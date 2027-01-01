@@ -106,7 +106,15 @@ async function timersFor(uid: string, now: number, dry: boolean, out: any[]) {
     const t = r.data || {}; const end = Number(t.endAt) || 0;
     if (t.state !== "run" || !end) continue;
     if (end < now - LATE_OK * M || end > now + 65e3) continue; // 10分より前に終わったもの・まだ先のものは見送る
-    const msg = { title: "⏱ タイマーが終わった", body: `${t.purpose ? t.purpose + "（" + durJa(Number(t.dur) || 0) + "）" : durJa(Number(t.dur) || 0)}。おつかれさま。`, tag: `timer-${r.id}`, url: "./", kind: "timer", sticky: true, vibrate: [200, 100, 200, 100, 300] };
+    // ポモドーロ：作業のあとは休憩を、休憩のあとは次の作業を出す（次は勝手に始まらない）。phase がない古い形はそのまま
+    const brk = t.phase === "short" || t.phase === "long";
+    const what = t.purpose ? t.purpose + "（" + durJa(Number(t.dur) || 0) + "）" : durJa(Number(t.dur) || 0);
+    const next = Number(t.next) || 0;
+    const msg = brk
+      ? { title: "☕ 休憩おわり", body: next ? `次の作業（${durJa(next)}）を始めよう。` : "次の作業を始めよう。", tag: `timer-${r.id}`, url: "./", kind: "timer", sticky: true, vibrate: [200, 100, 200] }
+      : t.phase === "work"
+      ? { title: "⏱ 作業おわり", body: `${what}。${next ? durJa(next) + "休憩しよう。" : "おつかれさま。"}`, tag: `timer-${r.id}`, url: "./", kind: "timer", sticky: true, vibrate: [200, 100, 200, 100, 300] }
+      : { title: "⏱ タイマーが終わった", body: `${what}。おつかれさま。`, tag: `timer-${r.id}`, url: "./", kind: "timer", sticky: true, vibrate: [200, 100, 200, 100, 300] };
     out.push({ ...msg, at: end });
     if (dry) continue;
     if (!(await once(uid, `tm:${r.id}:${end}`))) continue;

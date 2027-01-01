@@ -69,61 +69,92 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   const text = () => p.evaluate(() => document.body.innerText);
   const R = []; const ok = (n, c, x = '') => R.push([c ? 'OK ' : 'NG ', n, x]);
   const q = sel => p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : null; }, sel);
+  const tmS = () => p.evaluate(() => JSON.parse(localStorage.getItem('daylog-timer')));
+  const setTM = async (o, wait = 1800) => { await p.evaluate(o => { const t = JSON.parse(localStorage.getItem('daylog-timer')); Object.assign(t, typeof o === 'object' ? o : {}); if (o.__in != null) { t.endAt = Date.now() + o.__in; delete t.__in; } localStorage.setItem('daylog-timer', JSON.stringify(t)); }, o); await p.reload(); await p.waitForTimeout(wait); };
+  const tmEntries = () => [...docs.values()].filter(r => r.c === 'days').flatMap(r => (r.data.entries || []).filter(e => /^tm/.test(e.id)));
   ok('今日の画面にはタイマーのボタンを出さない（動いていない間）', !(await p.$('.tm-btn')));
   await p.click('[data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(400);
   ok('タスクの画面の右上にタイマーのボタン', (await q('.top .tm-btn')) === 'タイマー');
-  await p.screenshot({ path: 'tm-tasks.png', clip: { x: 0, y: 0, width: 420, height: 200 } });
   await p.click('.tm-btn'); await p.waitForTimeout(400);
   ok('全画面で開く', await p.evaluate(() => { const o = document.querySelector('.overlay.tm').getBoundingClientRect(); return o.width === innerWidth && o.height === innerHeight; }));
   ok('目的を書くまで始められない', await p.evaluate(() => document.querySelector('#tm-start').getAttribute('aria-disabled') === 'true' && !document.querySelector('#tm-need').hidden));
-  await p.screenshot({ path: 'tm-idle.png' });
   await p.click('#tm-start', { force: true }); await p.waitForTimeout(60);
   ok('目的なしで▶を押すと欄が揺れる', await p.evaluate(() => document.querySelector('#tm-purpose').classList.contains('shake') && document.activeElement.id === 'tm-purpose'));
   await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok('目的なしでは押してもEnterでも始まらない', await p.evaluate(() => !!document.querySelector('#tm-purpose')));
-  for (const [v, t] of [[300, '05:00'], [1800, '30:00'], [3600, '1:00:00'], [900, '15:00']]) { await p.click(`[data-act="timerSet"][data-arg="${v}"]`); await p.waitForTimeout(120); ok('すぐ選べる ' + t, (await q('#tm-digits')) === t); }
-  await p.click('[data-act="timerAdj"][data-arg="60"]'); await p.waitForTimeout(100); ok('1分ずつ足せる', (await q('#tm-digits')) === '16:00');
-  await p.click('[data-act="timerSet"][data-arg="300"]');
+  // ペース：標準・集中・軽め
+  ok('ペースは3つ（標準 25/5・集中 50/10・軽め 15/3）', (await p.evaluate(() => [...document.querySelectorAll('[data-act="timerPreset"]')].map(b => b.innerText.replace(/\s+/g, '')).join(','))) === '標準25/5,集中50/10,軽め15/3');
+  ok('最初は標準（25分）', (await q('#tm-digits')) === '25:00' && (await q('#tm-state')) === '作業 25分');
+  for (const [k, t] of [['deep', '50:00'], ['lite', '15:00'], ['std', '25:00']]) { await p.click(`[data-act="timerPreset"][data-arg="${k}"]`); await p.waitForTimeout(120); ok('ペースを選ぶと作業の時間 ' + t, (await q('#tm-digits')) === t); }
+  await p.click('[data-act="timerAdj"][data-arg="300"]'); await p.waitForTimeout(100); ok('作業は5分ずつのばせる', (await q('#tm-digits')) === '30:00');
+  await p.click('[data-act="timerAdj"][data-arg="-300"]'); await p.waitForTimeout(100); ok('5分ずつへらせる', (await q('#tm-digits')) === '25:00');
+  await p.screenshot({ path: 'tm-idle.png' });
   await p.fill('#tm-purpose', '   '); ok('空白だけでは始められない', await p.evaluate(() => document.querySelector('#tm-start').getAttribute('aria-disabled') === 'true'));
   await p.fill('#tm-purpose', '動画の構成を書く'); ok('目的を書くと始めるボタンが使える', await p.evaluate(() => document.querySelector('#tm-start').getAttribute('aria-disabled') === 'false' && document.querySelector('#tm-need').hidden));
   await p.click('#tm-start'); await p.waitForTimeout(2300);
-  const d1 = await q('#tm-digits'); ok('数字が減っていく', d1 === '04:58' || d1 === '04:57', d1);
-  ok('動いている間のボタンはアイコンだけ（名前は読み上げ用に付いている）', await p.evaluate(() => [...document.querySelectorAll('.tm .tm-ic')].every(b => b.getAttribute('aria-label') && (b.querySelector('svg') || /^[＋−]\d$/.test(b.textContent.trim())))), await p.evaluate(() => [...document.querySelectorAll('.tm .tm-ic')].map(b => b.getAttribute('aria-label') + ':' + b.textContent.trim()).join(' / ')));
-  ok('円が減っていく', await p.evaluate(() => { const a = document.querySelector('#tm-arc'); return +a.getAttribute('stroke-dashoffset') > 2 && +a.getAttribute('stroke-dashoffset') < 12; }), await p.evaluate(() => document.querySelector('#tm-arc').getAttribute('stroke-dashoffset')));
+  const d1 = await q('#tm-digits'); ok('作業が始まり、数字が減っていく', d1 === '24:58' || d1 === '24:57', d1);
+  ok('いまのフェーズが出る', /^作業 · \d\d:\d\d まで$/.test(await q('#tm-state')), await q('#tm-state'));
+  ok('4つの点（終わった作業 0）', await p.evaluate(() => document.querySelectorAll('.tm-cyc i').length === 4 && !document.querySelector('.tm-cyc i.on')));
+  ok('動いている間のボタンはアイコンだけ（名前は読み上げ用に付いている）', await p.evaluate(() => [...document.querySelectorAll('.tm .tm-ic')].every(b => b.getAttribute('aria-label') && (b.querySelector('svg') || /^[＋−]\d$/.test(b.textContent.trim())))));
   ok('目的が表示される', (await q('.tm-what')).trim() === '動画の構成を書く');
+  await p.click('[data-act="timerAdd"][data-arg="300"]'); await p.waitForTimeout(300);
+  ok('作業中に＋5分でのばせる（今回だけ。決めた作業の時間は25分のまま）', /^29:5\d$/.test(await q('#tm-digits')) && (await tmS()).dur === 1800 && (await tmS()).work === 1500, await q('#tm-digits'));
   await p.screenshot({ path: 'tm-run.png' });
   await p.click('[data-act="timerClose"]'); await p.waitForTimeout(300);
-  ok('戻るで閉じる。タスクの画面に残り時間', !(await p.$('.overlay.tm')) && /^04:5\d$/.test(await q('.top .tm-btn')), await q('.top .tm-btn'));
+  ok('戻るで閉じる。タスクの画面に残り時間', !(await p.$('.overlay.tm')) && /^29:5\d$/.test(await q('.top .tm-btn')), await q('.top .tm-btn'));
   await p.click('[data-act="go"][data-arg="today"]'); await p.waitForTimeout(1300);
   const c1 = await q('.top .tm-btn'); await p.waitForTimeout(1200); const c2 = await q('.top .tm-btn');
-  ok('ほかの画面でも残り時間が出て、進む', /^04:5\d$/.test(c1) && c1 !== c2, c1 + ' → ' + c2);
-  await p.screenshot({ path: 'tm-chip.png', clip: { x: 0, y: 0, width: 420, height: 120 } });
+  ok('ほかの画面でも残り時間が出て、進む', /^29:5\d$/.test(c1) && c1 !== c2, c1 + ' → ' + c2);
   await p.reload(); await p.waitForTimeout(2500);
-  ok('開き直しても続いている', /^04:[45]\d$/.test(await q('.top .tm-btn')), await q('.top .tm-btn'));
+  ok('開き直しても続いている', /^29:[45]\d$/.test(await q('.top .tm-btn')), await q('.top .tm-btn'));
   await p.click('.tm-btn'); await p.waitForTimeout(300); await p.click('[data-act="timerPause"]'); await p.waitForTimeout(300); const p1 = await q('#tm-digits'); await p.waitForTimeout(1300);
-  ok('一時停止で止まる', (await q('#tm-digits')) === p1 && (await q('#tm-state')) === '一時停止中');
+  ok('一時停止で止まる', (await q('#tm-digits')) === p1 && (await q('#tm-state')) === '作業 · 一時停止中');
   await p.click('[data-act="timerPause"]'); await p.waitForTimeout(1300); ok('再開で進む', (await q('#tm-digits')) !== p1);
-  // 途中でやめる → やった分を記録
-  const before = await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('daylog-timer')); return t.dur; });
-  await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('daylog-timer')); t.endAt = Date.now() + 180500; localStorage.setItem('daylog-timer', JSON.stringify(t)); }); await p.reload(); await p.waitForTimeout(1500); await p.click('.tm-btn'); await p.waitForTimeout(300);
-  await p.click('[data-act="timerStop"]'); await p.waitForTimeout(300);
-  ok('途中でやめると、やった時間が出る', /^02:0\d$/.test(await q('#tm-digits')) && (await q('.tm-center')).includes('5分のうち'), (await q('.tm-center')).replace(/\n/g, ' '));
-  await p.screenshot({ path: 'tm-early.png' });
-  ok('途中でやめたら「続ける」が出る', !!(await p.$('[data-act="timerResume"]')));
-  await p.click('[data-act="timerResume"]'); await p.waitForTimeout(400); ok('続けると残りから再開', /^0[23]:\d\d$/.test(await q('#tm-digits')) && !!(await p.$('[data-act="timerStop"]')), await q('#tm-digits'));
-  await p.click('[data-act="timerStop"]'); await p.waitForTimeout(300);
-  await p.click('[data-act="timerLog"]'); await p.waitForTimeout(400);
-  ok('やった分を記録したら「続ける」は消える（二重に記録しない）', !(await p.$('[data-act="timerResume"]')) && await p.evaluate(() => document.querySelector('[data-act="timerLog"]').disabled));
-  await p.click('[data-act="timerReset"]'); await p.waitForTimeout(200); await p.fill('#tm-purpose', '動画の構成を書く'); await p.click('[data-act="timerSet"][data-arg="300"]'); await p.click('#tm-start'); await p.waitForTimeout(300);
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('Escでも閉じる', !(await p.$('.overlay.tm')));
-  // 終わり：残りを2秒にして待つ
-  await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('daylog-timer')); t.endAt = Date.now() + 2000; localStorage.setItem('daylog-timer', JSON.stringify(t)); }); await p.reload(); await p.waitForTimeout(5200);
-  ok('終わると自動で全画面が開く（やった時間を表示）', (await q('#tm-state')) === 'おつかれさま' && (await q('#tm-digits')) === '05:00', (await q('#tm-state')) + '');
+  // 作業の終わり（画面の前で）：記録して、休憩を出す。勝手に始めない
+  await setTM({ __in: 2000 }, 5200);
+  ok('作業が終わると自動で全画面が開く（やった時間）', (await q('#tm-state')) === '作業した' && (await q('#tm-digits')) === '30:00', (await q('#tm-state')) + ' ' + (await q('#tm-digits')));
+  ok('休憩を出す（5分）', (await q('[data-act="timerBreak"]')) === '5分休憩' && !!(await p.$('[data-act="timerWork"]')) && !!(await p.$('[data-act="timerReset"]')));
+  ok('点がひとつ増える', await p.evaluate(() => document.querySelectorAll('.tm-cyc i.on').length === 1));
+  ok('作業の分を今日の流れに残す（1回だけ）', tmEntries().length === 1 && tmEntries()[0].text === '⏱ 動画の構成を書く（30分）', JSON.stringify(tmEntries()));
   await p.screenshot({ path: 'tm-done.png' });
-  await p.click('[data-act="timerLog"]'); await p.waitForTimeout(400); ok('記録に残すは1回だけ', await p.evaluate(() => document.querySelector('[data-act="timerLog"]').disabled));
-  await p.click('[data-act="timerReset"]'); await p.waitForTimeout(300); ok('次のタイマーは目的が空から', await p.evaluate(() => document.querySelector('#tm-purpose').value === '' && document.querySelector('#tm-start').getAttribute('aria-disabled') === 'true'));
-  await p.click('[data-act="timerClose"]'); await p.waitForTimeout(600);
-  ok('今日の流れに記録が入る（途中でやめた分も。⏱ はアイコンで出す）', (await q('#app-main')).includes('動画の構成を書く（5分）') && (await q('#app-main')).includes('動画の構成を書く（2分 / 予定5分）') && await p.evaluate(() => document.querySelectorAll('ul.flow .ic-lead svg.lu-timer').length >= 2) && !(await q('#app-main')).includes('⏱'), (await q('#app-main')).match(/動画の構成[^\n]*/g) + '');
+  await p.waitForTimeout(1500); ok('休憩は勝手に始まらない', (await tmS()).state === 'done');
+  await p.reload(); await p.waitForTimeout(2000); ok('開き直しても二重に残さない', tmEntries().length === 1);
+  await p.click('.tm-btn'); await p.waitForTimeout(300);
+  await p.click('[data-act="timerBreak"]'); await p.waitForTimeout(1300);
+  ok('休憩が始まる（色が変わる・＋ボタンはない）', /^0[45]:\d\d$/.test(await q('#tm-digits')) && /^休憩 · /.test(await q('#tm-state')) && !!(await p.$('.overlay.tm.brk')) && !(await p.$('[data-act="timerAdd"]')), await q('#tm-state'));
+  await p.screenshot({ path: 'tm-break.png' });
+  // 休憩の終わり：次の作業を出す。勝手に始めない
+  await setTM({ __in: 1500 }, 4500);
+  ok('休憩が終わると次の作業を出す', (await q('#tm-state')) === '次の作業' && (await q('[data-act="timerWork"]')) === '作業 25分', (await q('#tm-state')) + '');
+  ok('作業は勝手に始まらない・休憩は記録しない', (await tmS()).state === 'done' && tmEntries().length === 1);
+  await p.screenshot({ path: 'tm-next.png' });
+  await p.click('[data-act="timerWork"]'); await p.waitForTimeout(400);
+  ok('次の作業が始まる（目的はそのまま・25分）', /^2[45]:\d\d$/.test(await q('#tm-digits')) && (await q('.tm-what')).trim() === '動画の構成を書く');
+  // 途中でやめる：やった分を残して休憩を出す
+  await setTM({ __in: 1375000 }, 1500); await p.click('.tm-btn'); await p.waitForTimeout(300);
+  await p.click('[data-act="timerStop"]'); await p.waitForTimeout(300);
+  ok('途中でやめると、やった時間と予定が出る', /^02:0\d$/.test(await q('#tm-digits')) && (await q('#tm-state')) === '予定 25分', (await q('.tm-center')).replace(/\n/g, ' '));
+  ok('途中でやめた分も残す', tmEntries().length === 2 && /^⏱ 動画の構成を書く（2分 \/ 予定25分）$/.test(tmEntries()[1].text), JSON.stringify(tmEntries().map(e => e.text)));
+  ok('点がふたつ', await p.evaluate(() => document.querySelectorAll('.tm-cyc i.on').length === 2));
+  // 4回目のあとは長い休憩（15分）
+  await p.click('[data-act="timerWork"]'); await p.waitForTimeout(300);
+  await setTM({ cycle: 3, __in: 1500 }, 4500);
+  ok('4回目の作業のあとは15分休憩', (await q('[data-act="timerBreak"]')) === '15分休憩' && await p.evaluate(() => document.querySelectorAll('.tm-cyc i.on').length === 4), await q('[data-act="timerBreak"]'));
+  await p.click('[data-act="timerBreak"]'); await p.waitForTimeout(400);
+  ok('長い休憩が始まる', /^1[45]:\d\d$/.test(await q('#tm-digits')) && /^長い休憩 · /.test(await q('#tm-state')), await q('#tm-state'));
+  await p.click('[data-act="timerSkip"]'); await p.waitForTimeout(300);
+  ok('休憩を切り上げると、次の作業を出す（点は0から）', (await q('#tm-state')) === '次の作業' && await p.evaluate(() => !document.querySelector('.tm-cyc i.on')));
+  await p.click('[data-act="timerReset"]'); await p.waitForTimeout(300);
+  ok('終わると最初の画面（目的は空から）', await p.evaluate(() => document.querySelector('#tm-purpose').value === '' && document.querySelector('#tm-start').getAttribute('aria-disabled') === 'true'));
+  // 閉じている間に終わっていた作業：開いたときに残す（全画面は開かない）
+  await p.fill('#tm-purpose', 'サムネを作る'); await p.click('[data-act="timerPreset"][data-arg="lite"]'); await p.click('#tm-start'); await p.waitForTimeout(300);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('Escでも閉じる', !(await p.$('.overlay.tm')));
+  const endAt = Date.now() - 5 * 60e3; await setTM({ endAt }, 2500);
+  const late = tmEntries().filter(e => e.text.includes('サムネを作る'));
+  ok('閉じている間に終わった作業も、終わった時刻で残す', late.length === 1 && late[0].text === '⏱ サムネを作る（15分）' && Math.abs(late[0].t - endAt) < 1500 && !(await p.$('.overlay.tm')), JSON.stringify(late));
+  ok('そのときは休憩を出して待つ', (await tmS()).state === 'done' && (await q('.top .tm-btn')) === '休憩へ', await q('.top .tm-btn'));
+  await p.click('.tm-btn'); await p.waitForTimeout(300); await p.click('[data-act="timerReset"]'); await p.waitForTimeout(200); await p.click('[data-act="timerClose"]'); await p.waitForTimeout(600);
+  ok('今日の流れに作業の記録が入る（⏱ はアイコンで出す）', (await q('#app-main')).includes('動画の構成を書く（30分）') && (await q('#app-main')).includes('動画の構成を書く（2分 / 予定25分）') && !(await q('#app-main')).includes('⏱'));
   ok('動いていなければ、ほかの画面のボタンは消える', !(await p.$('.tm-btn')));
   // メモ：改行できる
   await p.click('[data-act="go"][data-arg="memos"]').catch(() => {}); await p.waitForTimeout(400);

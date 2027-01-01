@@ -138,16 +138,30 @@ function goalRow(g) {
     <button class="gmore" data-act="goalMenu" data-arg="${g.id}" aria-expanded="${menu}" aria-label="この目標のメニュー">${lu('ellipsis', 16)}</button></div>
     ${menu ? `<div class="gmenu"><button class="link" data-act="goalToggle" data-arg="${g.id}">${done ? '達成を取り消す' : '叶ったことにする'}</button>${linked.length ? '' : `<button class="link" data-act="taskFilter" data-arg="${g.id}">タスクとつなげる</button>`}<button class="link danger" data-act="goalDelete" data-arg="${g.id}">消す</button></div>` : ''}`;
 }
-/* ── タイマー（タスクの画面の右上から開く。全画面。端末ごとに覚え、閉じても・開き直しても進み続ける） ── */
+/* ── タイマー（ポモドーロ。タスクの画面の右上から開く。全画面。端末ごとに覚え、閉じても・開き直しても進み続ける）
+   ・作業 → 休憩 → 作業 …。4回目の作業のあとは長い休憩（15分）
+   ・次は勝手に始めない。終わったら次を出して、押したら始まる
+   ・作業が終わったら（途中でやめても1分以上なら）、やった分を今日の流れに残す。休憩は残さない ── */
 const TM_KEY = 'daylog-timer';
-const TM = Object.assign({ state: 'idle', dur: 900, purpose: '', endAt: 0, left: 0, spent: 0, early: false, sound: true, logged: false }, (() => { try { return JSON.parse(localStorage.getItem(TM_KEY)) || {}; } catch (_) { return {}; } })());
+const TM_PRESETS = { std: { name: '標準', work: 25, brk: 5 }, deep: { name: '集中', work: 50, brk: 10 }, lite: { name: '軽め', work: 15, brk: 3 } };
+const TM_LONG = 15 * 60, TM_EVERY = 4;
+const TM = Object.assign({ state: 'idle', phase: 'work', preset: 'std', work: 1500, dur: 1500, cycle: 0, purpose: '', endAt: 0, left: 0, spent: 0, early: false, sound: true, pid: '', logged: false, pend: null }, (() => { try { return JSON.parse(localStorage.getItem(TM_KEY)) || {}; } catch (_) { return {}; } })());
+if (!TM_PRESETS[TM.preset]) TM.preset = 'std';
+if (!['work', 'short', 'long'].includes(TM.phase)) TM.phase = 'work';
+if (!(TM.work >= 300)) TM.work = TM_PRESETS[TM.preset].work * 60;
+if (!TM.pid) TM.pid = uid();
+if (TM.state === 'idle') TM.dur = TM.work;
 // 閉じていても終わりを知らせるため、動いているタイマーの終わりの時刻を timer/<この端末> に置く（サーバーの daylog-push が通知を送る）
 const TM_DEV = (() => { try { let v = localStorage.getItem('daylog-dev'); if (!v) { v = 'd' + Math.random().toString(36).slice(2, 10); localStorage.setItem('daylog-dev', v); } return v; } catch (_) { return 'd0'; } })();
+const tmShort = () => TM_PRESETS[TM.preset].brk * 60;
+const tmNextBrk = () => ((TM.cycle + (TM.phase === 'work' && TM.state !== 'done' ? 1 : 0)) % TM_EVERY === 0 ? TM_LONG : tmShort()); // この作業（または終わった作業）のあとの休憩
+const tmIsBrk = () => TM.phase !== 'work';
 let tmSynced = '';
 function tmSync() {
   if (!S.db || !S.ready) return;
+  tmFlush();
   const run = TM.state === 'run';
-  const doc = { state: TM.state, endAt: run ? Math.round(TM.endAt) : 0, purpose: String(TM.purpose || '').slice(0, 80), dur: TM.dur, sound: TM.sound !== false };
+  const doc = { state: TM.state, phase: TM.phase, endAt: run ? Math.round(TM.endAt) : 0, purpose: String(TM.purpose || '').slice(0, 80), dur: TM.dur, next: tmIsBrk() ? TM.work : tmNextBrk(), sound: TM.sound !== false };
   const key = JSON.stringify(doc); if (key === tmSynced) return; tmSynced = key;
   putDoc('timer/' + TM_DEV, { ...doc, at: Date.now() });
 }
@@ -155,17 +169,29 @@ const tmSave = () => { try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); }
 const tmLeft = () => (TM.state === 'run' ? Math.max(0, (TM.endAt - Date.now()) / 1000) : TM.state === 'pause' ? TM.left : TM.state === 'done' ? 0 : TM.dur);
 const tmFmt = sec => { const t = Math.ceil(sec - 0.001), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), ss = t % 60; return h ? `${h}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; };
 const tmMin = sec => (sec < 60 ? `${Math.max(1, Math.round(sec))}秒` : sec >= 3600 && sec % 3600 === 0 ? `${sec / 3600}時間` : sec >= 3600 ? `${Math.floor(sec / 3600)}時間${Math.round(sec % 3600 / 60)}分` : `${Math.round(sec / 60)}分`);
+// 作業の記録：id は作業ごとに決まっているので、タブを2つ開いていても二重にならない（entries は id で足し合わせる）
+function tmRecord(sec, early, t) {
+  if (TM.phase !== 'work' || TM.logged || sec < 60) return;
+  TM.logged = true;
+  TM.pend = { id: 'tm' + TM.pid, t: Math.round(t), text: `⏱ ${TM.purpose}（${tmMin(sec)}${early ? ` / 予定${tmMin(TM.dur)}` : ''}）` };
+}
+function tmFlush() { // 記録の読み込みが終わってから書く（開き直した直後に終わっていた作業も）
+  const e = TM.pend; if (!e || !S.ready) return;
+  TM.pend = null; try { localStorage.setItem(TM_KEY, JSON.stringify(TM)); } catch (_) {}
+  const d = logicalDate(e.t), day = getDay(d);
+  if (!(day.entries || []).some(x => x.id === e.id)) patchDay(d, { entries: [...(day.entries || []), e] });
+}
 const TM_R = 132, TM_C = 2 * Math.PI * TM_R;
 const TM_ICON = lu('timer', 16);
 // 右上のボタン：タスクの画面ではいつも出す。ほかの画面では、タイマーが動いている間だけ残り時間を小さく出す
 function timerChipHTML() {
   const active = TM.state !== 'idle';
   if (S.view !== 'tasks' && !active) return '';
-  const label = TM.state === 'done' ? '終了' : active ? `<span class="mono" id="tm-chip-t">${tmFmt(tmLeft())}</span>` : (S.view === 'tasks' ? 'タイマー' : '');
-  return `<button class="night-btn tm-btn ${active ? 'on ' + TM.state : ''}${S.view !== 'tasks' ? ' mini' : ''}" data-act="timerOpen" aria-label="タイマーを開く${active ? '（' + (TM.state === 'done' ? '終了' : '残り ' + tmFmt(tmLeft())) + '）' : ''}">${TM_ICON}${label}</button>`;
+  const label = TM.state === 'done' ? (tmIsBrk() ? '作業へ' : '休憩へ') : active ? `<span class="mono" id="tm-chip-t">${tmFmt(tmLeft())}</span>` : (S.view === 'tasks' ? 'タイマー' : '');
+  const aria = TM.state === 'done' ? (tmIsBrk() ? '休憩おわり' : '作業おわり') : '残り ' + tmFmt(tmLeft());
+  return `<button class="night-btn tm-btn ${active ? 'on ' + TM.state : ''}${active && tmIsBrk() ? ' brk' : ''}${S.view !== 'tasks' ? ' mini' : ''}" data-act="timerOpen" aria-label="タイマーを開く${active ? '（' + aria + '）' : ''}">${active && tmIsBrk() ? lu('coffee', 16) : TM_ICON}${label}</button>`;
 }
 // タイマーの画面のアイコン（文字の代わり。押せるものには必ず aria-label と title を付ける）
-const TI = (d, sw = 2) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TMI = {
   back: lu('chevron-left', 24),
   snd: lu('volume-2', 24, { sw: 1.75 }),
@@ -173,34 +199,49 @@ const TMI = {
   play: lu('play', 24, { sw: 1 }),
   pause: lu('pause', 24, { sw: 1 }),
   stop: lu('square', 20, { sw: 1 }),
-  again: lu('rotate-ccw', 24),
-  close: lu('x', 24),
-  log: lu('check', 24, { sw: 2.25 }),
+  skip: lu('skip-forward', 22, { sw: 1.75 }),
+  coffee: lu('coffee', 18),
   aim: lu('target', 16),
 };
 const tmBtn = (act, icon, label, cls = '', arg = '', extra = '') => `<button class="tm-ic ${cls}" data-act="${act}"${arg !== '' ? ` data-arg="${arg}"` : ''} aria-label="${label}" title="${label}" ${extra}>${icon}</button>`;
+function tmCycleHTML() { // 4つの点：終わった作業の数（4つそろうと長い休憩）
+  const n = TM.cycle > 0 && TM.cycle % TM_EVERY === 0 ? TM_EVERY : TM.cycle % TM_EVERY;
+  const lb = `作業 ${n}/${TM_EVERY}（${TM_EVERY}回目のあとは${TM_LONG / 60}分休憩）`;
+  return `<div class="tm-cyc" data-tip="${lb}" aria-label="${lb}" role="img">${Array.from({ length: TM_EVERY }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
+}
 function timerHTML() {
-  const st = TM.state, left = tmLeft();
-  // 円：動いている間は残りの割合。終わったら、やった分（途中でやめたらその分だけ）を金色で
-  const frac = st === 'idle' ? 1 : st === 'done' ? (TM.dur ? clamp(TM.spent / TM.dur, 0, 1) : 1) : TM.dur ? left / TM.dur : 0;
+  const st = TM.state, left = tmLeft(), brk = tmIsBrk();
+  const frac = st === 'idle' || st === 'done' ? 1 : TM.dur ? left / TM.dur : 0;
   const purpose = st === 'idle' ? draft('tm-purpose', '') : TM.purpose;
   const ok = !!String(purpose).trim();
-  const digits = st === 'done' ? tmFmt(TM.spent) : tmFmt(left);
-  const stateTx = st === 'idle' ? tmMin(TM.dur) : st === 'run' ? `${hm(TM.endAt)} まで` : st === 'pause' ? '一時停止中' : TM.early ? `${tmMin(TM.dur)}のうち` : 'おつかれさま';
-  const ring = `<div class="tm-ring ${st}${st === 'done' && TM.early ? ' early' : ''}"><svg viewBox="0 0 300 300" aria-hidden="true"><circle class="tm-track" cx="150" cy="150" r="${TM_R}"/><circle class="tm-arc" id="tm-arc" cx="150" cy="150" r="${TM_R}" stroke-dasharray="${TM_C.toFixed(2)}" stroke-dashoffset="${(TM_C * (1 - frac)).toFixed(2)}" transform="rotate(-90 150 150)"/></svg>
-    <div class="tm-center">${st === 'done' && !TM.early ? `<span class="tm-ok${fxc('tmdone', 'in')}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 12.5l4 4 8-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>` : ''}${st === 'done' && TM.early ? `<div class="tm-state">${stateTx}</div>` : ''}<div class="tm-digits mono${fxc('tmadd', 'bump')}" id="tm-digits" role="timer" aria-live="off">${digits}</div>${st === 'done' && TM.early ? '<div class="tm-state">やった</div>' : `<div class="tm-state" id="tm-state">${stateTx}</div>`}</div></div>`;
+  const name = brk ? (TM.phase === 'long' ? '長い休憩' : '休憩') : '作業';
+  let digits = tmFmt(left), stateTx = '', center = '';
+  if (st === 'idle') stateTx = `作業 ${tmMin(TM.work)}`;
+  else if (st === 'run') stateTx = `${name} · ${hm(TM.endAt)} まで`;
+  else if (st === 'pause') stateTx = `${name} · 一時停止中`;
+  else if (!brk) { digits = tmFmt(TM.spent); stateTx = TM.early ? `予定 ${tmMin(TM.dur)}` : '作業した'; if (!TM.early) center = `<span class="tm-ok${fxc('tmdone', 'in')}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 12.5l4 4 8-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`; }
+  else { digits = tmFmt(TM.work); stateTx = '次の作業'; center = `<span class="tm-ok brk" aria-hidden="true">${TMI.coffee}</span>`; }
+  const ring = `<div class="tm-ring ${st}${brk ? ' brk' : ''}${st === 'done' && TM.early ? ' early' : ''}"><svg viewBox="0 0 300 300" aria-hidden="true"><circle class="tm-track" cx="150" cy="150" r="${TM_R}"/><circle class="tm-arc" id="tm-arc" cx="150" cy="150" r="${TM_R}" stroke-dasharray="${TM_C.toFixed(2)}" stroke-dashoffset="${(TM_C * (1 - frac)).toFixed(2)}" transform="rotate(-90 150 150)"/></svg>
+    <div class="tm-center">${center}<div class="tm-digits mono${fxc('tmadd', 'bump')}" id="tm-digits" role="timer" aria-live="off">${digits}</div><div class="tm-state" id="tm-state">${stateTx}</div></div></div>`;
   let top, bottom;
   if (st === 'idle') {
     top = `<input class="field tm-purpose" id="tm-purpose" data-draft maxlength="60" placeholder="この時間の目的" value="${esc(purpose)}" data-enter="timerStart" autocomplete="off" aria-label="この時間の目的（書くと始められる）">`;
-    bottom = `<div class="tm-presets" role="group" aria-label="時間をえらぶ">${[[300, '5分'], [900, '15分'], [1800, '30分'], [3600, '1時間']].map(([v, l]) => `<button data-act="timerSet" data-arg="${v}" aria-pressed="${TM.dur === v}">${l}</button>`).join('')}</div>
-      <div class="tm-adj">${tmBtn('timerAdj', '−5', '5分へらす', 'sm', -300, TM.dur <= 300 ? 'disabled' : '')}${tmBtn('timerAdj', '−1', '1分へらす', 'sm', -60, TM.dur <= 60 ? 'disabled' : '')}${tmBtn('timerAdj', '＋1', '1分ふやす', 'sm', 60)}${tmBtn('timerAdj', '＋5', '5分ふやす', 'sm', 300)}</div>
+    bottom = `<div class="tm-presets" role="group" aria-label="ペースをえらぶ">${Object.entries(TM_PRESETS).map(([k, p]) => `<button data-act="timerPreset" data-arg="${k}" aria-pressed="${TM.preset === k}" data-tip="作業${p.work}分・休憩${p.brk}分">${p.name}<small>${p.work}/${p.brk}</small></button>`).join('')}</div>
+      <div class="tm-adj" role="group" aria-label="作業の時間">${tmBtn('timerAdj', '−5', '作業を5分へらす', 'sm', -300, TM.work <= 300 ? 'disabled' : '')}${tmBtn('timerAdj', '＋5', '作業を5分ふやす', 'sm', 300, TM.work >= 3 * 3600 ? 'disabled' : '')}</div>
       <div class="tm-row">${tmBtn('timerStart', TMI.play, '始める', 'big primary', '', `id="tm-start" aria-disabled="${!ok}"`)}</div><div class="tm-need" id="tm-need" ${ok ? 'hidden' : ''}>目的を書くと始められる</div>`;
   } else {
-    top = `<div class="tm-what"><span class="tm-aim">${TMI.aim}</span>${esc(TM.purpose)}</div>`;
-    if (st === 'done') bottom = `<div class="tm-row">${tmBtn('timerReset', TMI.close, TM.logged ? '閉じて、別のタイマーにする' : '記録せずに閉じて、別のタイマーにする')}${tmBtn('timerLog', TM.logged ? TMI.log : TMI.log, TM.logged ? '記録に残した' : `${tmMin(TM.spent)}を記録に残す`, 'big primary log' + fxc('tmlog', 'pop'), '', TM.logged || TM.spent < 1 ? 'disabled' : '')}${TM.early && !TM.logged ? tmBtn('timerResume', TMI.play, '続ける（残り ' + tmFmt(TM.left) + '）') : tmBtn('timerAgain', TMI.again, 'もう一度同じ時間で')}</div><div class="tm-need">${TM.logged ? '今日の流れに残した' : `✓ で「${tmMin(TM.spent)}」を記録に残す`}</div>`;
-    else bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を記録できる）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋1', '1分のばす', '', 60)}</div>`;
+    top = `<div class="tm-what"><span class="tm-aim">${TMI.aim}</span>${esc(TM.purpose)}</div>${tmCycleHTML()}`;
+    if (st === 'done' && !brk) {
+      const b = tmNextBrk();
+      bottom = `<button class="btn primary tm-go" data-act="timerBreak">${TMI.coffee}${tmMin(b)}休憩</button>
+        <div class="tm-row2"><button class="btn ghost" data-act="timerWork">もう1回作業</button><button class="btn ghost" data-act="timerReset">終わる</button></div>${TM.logged ? '<div class="tm-need">今日の流れに残した</div>' : ''}`;
+    } else if (st === 'done') {
+      bottom = `<button class="btn primary tm-go" data-act="timerWork">${lu('play', 18, { sw: 1 })}作業 ${tmMin(TM.work)}</button>
+        <div class="tm-row2"><button class="btn ghost" data-act="timerReset">終わる</button></div>`;
+    } else if (!brk) bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を残す）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋5', '5分のばす', '', 300)}</div>`;
+    else bottom = `<div class="tm-row">${tmBtn('timerSkip', TMI.skip, '休憩を切り上げる')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}<span class="tm-ic-gap" aria-hidden="true"></span></div>`;
   }
-  return `<div class="overlay tm" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${tmBtn('timerClose', TMI.back, '戻る', 'flat')}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
+  return `<div class="overlay tm${brk && st !== 'idle' ? ' brk' : ''}" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${tmBtn('timerClose', TMI.back, '戻る', 'flat')}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
     <div class="tm-body"><div class="tm-head">${top}</div>${ring}<div class="tm-foot">${bottom}</div></div></div>`;
 }
 let tmTimer = 0, tmAudio = null, tmLock = null;
@@ -220,57 +261,67 @@ async function tmWake() { // 全画面で動いている間は、画面が勝手
   const want = S.timerOpen && TM.state === 'run';
   try { if (want && !tmLock && navigator.wakeLock) { tmLock = await navigator.wakeLock.request('screen'); tmLock.addEventListener('release', () => { tmLock = null; }); } else if (!want && tmLock) { const l = tmLock; tmLock = null; await l.release(); } } catch (_) { tmLock = null; }
 }
-function tmChime() { // 終わりの合図：やわらかい音を3つ
+function tmAudioOn() { try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !tmAudio) tmAudio = new AC(); if (tmAudio && tmAudio.state === 'suspended') tmAudio.resume(); } catch (_) {} }
+function tmChime(brk) { // 終わりの合図：作業のあとは上がる3音、休憩のあとは下がる2音
   if (!TM.sound || !tmAudio) return;
   try {
     const ctx = tmAudio, t0 = ctx.currentTime + 0.05;
-    [659.25, 783.99, 1046.5].forEach((hz, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + i * 0.32; o.type = 'sine'; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1.6); });
+    (brk ? [783.99, 587.33] : [659.25, 783.99, 1046.5]).forEach((hz, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + i * 0.32; o.type = 'sine'; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1.6); });
   } catch (_) {}
 }
-function tmFinish(live) {
-  clearInterval(tmTimer); tmTimer = 0; TM.state = 'done'; TM.left = 0; TM.spent = TM.dur; TM.early = false; TM.logged = false; tmSave();
-  if (live) fx('tmdone');
-  if (live) { tmChime(); try { if (navigator.vibrate) navigator.vibrate([200, 120, 200]); } catch (_) {} S.timerOpen = true; }
-  tmWake(); render();
+// フェーズの終わり（live：いま画面の前で終わった。false：閉じている間に終わっていた）
+function tmFinish(live, quiet) {
+  const end = Math.min(TM.endAt || Date.now(), Date.now()), brk = tmIsBrk();
+  clearInterval(tmTimer); tmTimer = 0; TM.state = 'done'; TM.left = 0; TM.spent = TM.dur; TM.early = false;
+  if (!brk) { tmRecord(TM.dur, false, end); TM.cycle++; }
+  else if (TM.phase === 'long') TM.cycle = 0;
+  tmSave();
+  if (live) { fx('tmdone'); tmChime(brk); try { if (navigator.vibrate) navigator.vibrate([200, 120, 200]); } catch (_) {} S.timerOpen = true; }
+  if (!quiet) { tmWake(); render(); }
+}
+function tmGo(phase, dur) { // 次のフェーズを始める（押したときだけ）
+  tmAudioOn();
+  if (phase === 'work') { TM.pid = uid(); TM.logged = false; }
+  Object.assign(TM, { state: 'run', phase, dur, endAt: Date.now() + dur * 1000, left: 0, spent: 0, early: false }); tmSave(); tmRun(); render();
 }
 A.timerOpen = () => { S.timerOpen = true; render(); tmWake(); if (TM.state === 'idle') setTimeout(() => { const el = $('#tm-purpose'); if (el && !el.value) el.focus(); }, 60); };
 A.timerClose = () => { S.timerOpen = false; render(); tmWake(); };
-A.timerSet = v => { if (TM.state !== 'idle') return; TM.dur = Number(v); tmSave(); render(); };
-A.timerAdj = v => { if (TM.state !== 'idle') return; TM.dur = clamp(TM.dur + Number(v), 60, 6 * 3600); tmSave(); render(); };
+A.timerPreset = k => { if (TM.state !== 'idle' || !TM_PRESETS[k]) return; TM.preset = k; TM.work = TM.dur = TM_PRESETS[k].work * 60; tmSave(); render(); };
+A.timerAdj = v => { if (TM.state !== 'idle') return; TM.work = TM.dur = clamp(TM.work + Number(v), 300, 3 * 3600); fx('tmadd'); tmSave(); render(); };
 A.timerStart = () => {
   if (TM.state !== 'idle') return;
   const purpose = String(S.drafts['tm-purpose'] || '').trim();
   if (!purpose) { shake($('#tm-purpose')); const n = $('#tm-need'); if (n) { n.hidden = false; n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } return; }
-  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !tmAudio) tmAudio = new AC(); if (tmAudio && tmAudio.state === 'suspended') tmAudio.resume(); } catch (_) {}
-  Object.assign(TM, { state: 'run', purpose, endAt: Date.now() + TM.dur * 1000, logged: false }); delete S.drafts['tm-purpose']; tmSave(); tmRun(); render();
+  TM.purpose = purpose; TM.cycle = 0; delete S.drafts['tm-purpose']; tmGo('work', TM.work);
 };
 A.timerPause = () => {
   if (TM.state === 'run') { TM.left = tmLeft(); TM.state = 'pause'; clearInterval(tmTimer); tmTimer = 0; }
   else if (TM.state === 'pause') { TM.endAt = Date.now() + TM.left * 1000; TM.state = 'run'; tmRun(); }
   tmSave(); tmWake(); render();
 };
-A.timerAdd = v => { fx('tmadd'); const n = Number(v); if (TM.state === 'run') TM.endAt += n * 1000; else if (TM.state === 'pause') TM.left += n; else return; TM.dur += n; tmSave(); render(); };
-A.timerReset = () => {
-  clearInterval(tmTimer); tmTimer = 0; S.drafts['tm-purpose'] = TM.state === 'done' ? '' : TM.purpose;
-  Object.assign(TM, { state: 'idle', endAt: 0, left: 0, spent: 0, early: false, logged: false }); tmSave(); tmWake(); render();
-};
-// 途中でやめる：やった分（決めた時間−残り）を出して、記録に残すか選べる。止めただけなので「続ける」もできる
+// 作業をのばす（今の1回だけ。決めた作業の時間は変えない）
+A.timerAdd = v => { if (tmIsBrk()) return; fx('tmadd'); const n = Number(v); if (TM.state === 'run') TM.endAt += n * 1000; else if (TM.state === 'pause') TM.left += n; else return; TM.dur += n; tmSave(); render(); };
+// 作業を途中でやめる：やった分を残して、休憩を出す
 A.timerStop = () => {
-  if (TM.state !== 'run' && TM.state !== 'pause') return;
-  const left = tmLeft(); clearInterval(tmTimer); tmTimer = 0;
-  Object.assign(TM, { state: 'done', left, spent: Math.max(0, Math.round(TM.dur - left)), early: left > 0.5, logged: false }); tmSave(); tmWake(); render();
+  if (tmIsBrk() || (TM.state !== 'run' && TM.state !== 'pause')) return;
+  const left = tmLeft(), spent = Math.max(0, Math.round(TM.dur - left)); clearInterval(tmTimer); tmTimer = 0;
+  Object.assign(TM, { state: 'done', left: 0, spent, early: left > 0.5 });
+  tmRecord(spent, TM.early, Date.now()); TM.cycle++; tmSave(); tmWake(); render();
 };
-A.timerResume = () => { if (TM.state !== 'done' || !TM.early || TM.logged || TM.left <= 0) return; Object.assign(TM, { state: 'run', endAt: Date.now() + TM.left * 1000, early: false, logged: false }); tmSave(); tmRun(); render(); };
-A.timerAgain = () => { Object.assign(TM, { state: 'run', endAt: Date.now() + TM.dur * 1000, spent: 0, early: false, logged: false }); tmSave(); tmRun(); render(); };
+A.timerSkip = () => { // 休憩を切り上げる
+  if (!tmIsBrk() || (TM.state !== 'run' && TM.state !== 'pause')) return;
+  clearInterval(tmTimer); tmTimer = 0; if (TM.phase === 'long') TM.cycle = 0;
+  Object.assign(TM, { state: 'done', left: 0 }); tmSave(); tmWake(); render();
+};
+A.timerBreak = () => { if (TM.state !== 'done' || tmIsBrk()) return; tmGo(TM.cycle % TM_EVERY === 0 ? 'long' : 'short', tmNextBrk()); };
+A.timerWork = () => { if (TM.state !== 'done') return; if (!tmIsBrk() && TM.cycle % TM_EVERY === 0) TM.cycle = 0; tmGo('work', TM.work); };
+A.timerReset = () => { // 終わる
+  clearInterval(tmTimer); tmTimer = 0; S.drafts['tm-purpose'] = '';
+  Object.assign(TM, { state: 'idle', phase: 'work', cycle: 0, endAt: 0, left: 0, spent: 0, early: false, logged: false, dur: TM.work }); tmSave(); tmWake(); render();
+};
 A.timerSound = () => { TM.sound = !TM.sound; tmSave(); render(); };
-A.timerLog = () => {
-  if (TM.state !== 'done' || TM.logged) return;
-  const d = today(), day = getDay(d); const id = uid();
-  patchDay(d, { entries: [...(day.entries || []), { id, t: Date.now(), text: `⏱ ${TM.purpose}（${tmMin(TM.spent || TM.dur)}${TM.early ? ` / 予定${tmMin(TM.dur)}` : ''}）` }] });
-  TM.logged = true; fx('tmlog'); tmSave(); render();
-};
-// 開き直したとき：動いていたタイマーを続ける（もう時間が過ぎていたら「終了」にする）
-if (TM.state === 'run') { if (Date.now() >= TM.endAt) { TM.state = 'done'; TM.left = 0; TM.spent = TM.dur; TM.early = false; tmSave(); } else tmRun(); }
+// 開き直したとき：動いていたタイマーを続ける（もう時間が過ぎていたら、そのフェーズを終わりにする。次は始めない）
+if (TM.state === 'run') { if (Date.now() >= TM.endAt) tmFinish(false, true); else tmRun(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tmTick(); tmWake(); } });
 
 // タスク
