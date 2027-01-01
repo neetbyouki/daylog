@@ -38,7 +38,7 @@
 | `claude/shim.js` | claude.ai 版のつなぎ（Supabase コネクタの `api_daylog.call` だけを呼ぶ） |
 | `sw.js` | ホーム画面用。キャッシュ名 `daylog-shell-vNN` |
 | `galaxy.js` | 星空の銀河（WebGL） |
-| `supabase/functions/` | Edge Function：daylog（カレンダー中継・PC）、daylog-chat（止めてある。ペットを消したので何が来ても 410 を返す）、daylog-push（通知）、daylog-backup（ドライブへの保存）、daylog-img（画像）、daylog-mcp（Muse など外の AI 用の MCP サーバー。合言葉はハッシュだけ push_keys に。直す・消す道具はない） |
+| `supabase/functions/` | Edge Function：daylog（カレンダー中継・PC）、daylog-chat（止めてある。ペットを消したので何が来ても 410 を返す）、daylog-push（通知）、daylog-backup（ドライブへの保存）、daylog-img（画像）、daylog-mcp（Muse など外の AI 用の MCP サーバー。合言葉はハッシュだけ push_keys に。消せるのは Daylog のカレンダーの予定だけ（delete_event）。記録を直す・消す道具はない） |
 | `supabase/migrations/` | データベースの変更。名前は `YYYYMMDDx_なにか.sql` |
 | `tools/build_claude.py` | claude.ai 版を1ファイルにする：`python3 tools/build_claude.py <cals.json> <出力.html>` |
 | `pc/` | PC の見張り役（PowerShell）の控え。v2.2 から自動シャットダウン（休止状態。`shutdown /t` を0より大きくすると強制終了になるので使わない） |

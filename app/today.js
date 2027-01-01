@@ -60,8 +60,13 @@ function todayView() {
   const gameSub = gm != null ? `<button class="gamechip ichip" data-tip="${esc(gameTip(d))}" aria-label="${esc(gameTip(d))}">${ICON.pad}<b class="mono">${fmtMin(gm)}</b></button>` : '';
   const blank = S.pc[d] ? pcBlank(d) : 0;
   const sub = `<button class="gamechip ichip" data-tip="今月 ${monthWroteCount(mk)} 日書いた" aria-label="今月 ${monthWroteCount(mk)} 日書いた">${ICON.pen}<b class="mono">${monthWroteCount(mk)}</b></button>${gameSub}${blank ? `<button class="gamechip ichip" data-tip="空白時間 ${fmtMin(blank)}" aria-label="空白時間 ${fmtMin(blank)}">${ICON.wave}<b class="mono">${fmtMin(blank)}</b></button>` : ''}<button class="gamechip ichip" data-tip="${esc(moonName(age))}" aria-label="${esc(moonName(age))}">${moonSVG(age, 14)}</button>`;
-  const actions = `<button class="night-btn" data-act="openNight">${lu('moon', 16)}夜モード</button>`;
+  const ns = nightState(d);
+  const actions = ns === 'done'
+    ? `<button class="night-btn done" data-act="openNight" aria-label="夜モード（締め済み。押すと直せる）">${lu('check', 16)}締め済み</button>`
+    : ns === 'open' ? `<button class="night-btn open" data-act="openNight">${lu('moon', 16)}夜モード</button>`
+    : `<button class="night-btn ${ns}" data-act="openNight" aria-label="夜モード（未完了${ns === 'over' ? '・寝る時刻を過ぎた' : ''}）">${lu('moon', 16)}夜モード<span class="nb-st">未完了</span></button>`;
   let h = headerHTML(dayLabel(d), sub, actions);
+  h += yesterdayNightHTML();
   h += todayHeroHTML(d);
   h += alldayHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
@@ -73,6 +78,16 @@ function todayView() {
   if (todayWide()) return `<div class="t2-grid"><div class="t2-main">${h}</div><aside class="t2-side" aria-label="タスク">${tasksView({ side: true })}</aside></div>`;
   return h;
 }
+// 夜モードの状態（2027-01-02）：done 締め済み／due 寝る時刻の2時間前から／over 寝る時刻を過ぎた／open まだ（昼間）
+function nightState(d) {
+  if (closedAt(d)) return 'done';
+  if (d !== today()) return 'open';
+  const bt = getDay(d).bedtime; const bed = slotDate(d, bt && bt.time ? bt.time : bedSetting()).getTime(); const now = Date.now();
+  return now >= bed ? 'over' : now >= bed - 2 * 3600e3 ? 'due' : 'open';
+}
+// 朝（6〜12時）に、記録か体調がある昨日を締めていなければ、その日付
+const yesterdayUnclosed = () => { const y = addDays(today(), -1), hr = new Date().getHours(); const yd = getDay(y); return hr >= 6 && hr < 12 && !(yd.close && yd.close.done) && ((yd.entries || []).length || yd.mode) ? y : null; };
+const yesterdayNightHTML = () => { const yu = yesterdayUnclosed(); return yu ? `<button class="nb-yest" data-act="nightFor" data-arg="${yu}">${lu('moon', 16)}<span>昨日の夜モード<b>未完了</b></span><span class="nb-go">締める${lu('chevron-right', 14)}</span></button>` : ''; };
 // ── 今日の輪（2027-01-02）：起床から寝る時刻までのうち、どこまで来たか。真ん中に今の時刻と就寝までの残り
 // 右に大きい数字（記録・完了・ゲーム）、下に起床から今までの時間の帯（予定・ゲーム・それ以外）。CSS の頭は dh-
 function dayMix(d, from, to) { // 起床から今までを1分ずつ：ゲーム＞予定＞それ以外
@@ -378,7 +393,7 @@ function hourGridHTML(d, c) {
     for (const x of c.timed) if (x.canceled && x.start >= h0 && x.start < h1) inside.push({ t: x.start, html: `<div class="hg-it hg-ev canceled" style="--c:${c.calOf(x.cal).color}"><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="evstate">キャンセル</span></div>` });
     for (const g of c.games) if (g.from >= h0 && g.from < h1) inside.push({ t: g.from, html: `<div class="hg-it hg-gm"><time>${hm(g.from)}</time><span>${ICON.pad}${esc(g.name)}</span><span class="dur">${fmtMin(g.min)}</span></div>` });
     for (const e of c.items) if (e.t >= h0 && e.t < h1) inside.push({ t: e.t, html: `<div class="hg-it hg-en${e.pr || e.sd || e.vg ? ' hg-yk' : ''}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, false)}</div></div>` });
-    if (bedAt && bedAt >= h0 && bedAt < h1) inside.push({ t: bedAt, html: `<div class="hg-it hg-mark"><time>${hm(bedAt)}</time><span>${lu('moon', 14)}${closed ? '就寝' : '寝る時刻'}</span></div>` });
+    if (bedAt && bedAt >= h0 && bedAt < h1) inside.push({ t: bedAt, html: `<div class="hg-it hg-mark"><time>${hm(bedAt)}</time><span>${lu('moon', 14)}${closed ? '就寝' : '寝る時刻'}</span>${!closed && isToday ? `<button class="hg-nb" data-act="openNight">夜モード 未完了</button>` : ''}</div>` });
     if (cur && inside.length) inside.push({ t: now, html: `<div class="hg-it hg-nowrow"><time>${hm(now)}</time><span>いま</span></div>` }); // 中身があるますは、並びの中に「いま」の行（線が文字にかからないように）
     inside.sort((a, b) => a.t - b.t);
     const busy = segs.some(s => !s.cls && s.a < h1 && s.b > h0);

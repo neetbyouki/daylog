@@ -131,6 +131,24 @@ h2.sec .r{letter-spacing:0;font-size:12px}
 .vg-pick .box{display:grid;place-items:center;width:20px;height:20px;padding:0;border-radius:8px;border:1.5px solid var(--fg-3);background:none;color:inherit;flex:none;cursor:pointer}.vg-pick .box.gone{border-style:dashed;cursor:default}
 .vg-pick.done .box{border-color:#7fd1a5;color:#7fd1a5}.vg-pick.done .t{color:var(--fg-2);text-decoration:line-through}
 .vg-pick .t{flex:1;min-width:0;overflow-wrap:anywhere}.vg-x{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:12px;background:none;color:var(--fg-3);cursor:pointer;flex:none}@media (hover:hover){.vg-x:hover{background:rgba(255,255,255,.06);color:var(--fg)}}
+.top .night-btn .nb-st{margin-left:2px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:20px;background:rgba(255,255,255,.1);color:var(--fg-2)}
+/* 夜モードの状態：寝る時刻の2時間前から白く光って脈打つ。過ぎたら「未完了」がオレンジ。締めたら控えめに */
+.top .night-btn.due,.top .night-btn.over{background:var(--sel,#f5f5f7);border-color:var(--sel,#f5f5f7);color:var(--on-sel,#0a0a0b);font-weight:600;animation:nb-pulse 2.4s ease-out infinite}
+.top .night-btn.due .lu,.top .night-btn.over .lu{color:var(--on-sel,#0a0a0b)}
+.top .night-btn.due .nb-st{background:var(--on-sel,#0a0a0b);color:var(--sel,#f5f5f7)}
+.top .night-btn.over .nb-st{background:var(--warn);color:#1f1300}
+.top .night-btn.done{background:transparent;border-color:var(--line-2);box-shadow:none;color:var(--fg-3);font-weight:500}
+.top .night-btn.done .lu{color:var(--good)}
+@keyframes nb-pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}70%{box-shadow:0 0 0 12px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.top .night-btn.over{animation-name:nb-pulse-o}
+@keyframes nb-pulse-o{0%{box-shadow:0 0 0 0 rgba(255,179,92,.55)}70%{box-shadow:0 0 0 12px rgba(255,179,92,0)}100%{box-shadow:0 0 0 0 rgba(255,179,92,0)}}
+:root[data-motion="calm"] .top .night-btn{animation:none}
+@media (prefers-reduced-motion:reduce){.top .night-btn{animation:none}}
+.nb-yest{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:12px;padding:0 12px 0 16px;border-radius:16px;border:1px solid color-mix(in oklab,var(--warn) 45%,transparent);background:color-mix(in oklab,var(--warn) 10%,transparent);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.nb-yest > .lu{color:var(--warn)}
+.nb-yest b{margin-left:6px;color:var(--warn);font-weight:600}
+.nb-go{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:13px;color:var(--fg-2)}
+.hg-nb{margin-left:auto;height:28px;padding:0 12px;border-radius:999px;border:1px solid color-mix(in oklab,var(--warn) 45%,transparent);background:color-mix(in oklab,var(--warn) 10%,transparent);color:var(--warn);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 /* 今日の輪（dh-）：1日の進み具合の輪・大きい数字・起床から今までの時間の帯 */
 .dh{position:relative;overflow:hidden;margin-top:16px;padding:16px;border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 24px 48px -24px rgba(0,0,0,.9)}
 .dh::before{content:'';position:absolute;left:-48px;top:-48px;width:224px;height:224px;border-radius:50%;background:radial-gradient(circle,rgba(142,197,255,.16),transparent 70%);pointer-events:none}
@@ -589,8 +607,8 @@ html{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-t
 button,[role="switch"],summary,.fr[data-act],.title[data-act]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 :where(button,[role="switch"],summary,a[href]):not(:disabled):not([aria-disabled="true"]):active{scale:.97;filter:brightness(1.18);transition-duration:var(--press-in)}
 :where(button,[role="switch"],summary,a[href]){transition:scale var(--press-out) var(--t-ease),filter var(--press-out) var(--t-ease)}
-.info,.fixbtn,.more,.gamechip,.iconbtn,.icon-btn,.mode,.vg-chip,.nv-prb,.seg button,.wd button,.bell,.check,.night-btn,.scale button,.btn.sm,.link,summary,.vg-x,.ad,.calchip,.g-pill,.yk-b,.switch,.hg-add{position:relative}
-.info::after,.fixbtn::after,.more::after,.gamechip::after,.iconbtn::after,.icon-btn::after,.mode::after,.yk-b::after,.vg-chip::after,.nv-prb::after,.seg button::after,.wd button::after,.bell::after,.check::after,.night-btn::after,.scale button::after,.btn.sm::after,.link::after,.g-pill::after,.calchip::after,.switch::before,.ad::after,details.fold summary::after,.hg-add::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);translate:-50% -50%;border-radius:inherit}
+.info,.fixbtn,.more,.gamechip,.iconbtn,.icon-btn,.mode,.vg-chip,.nv-prb,.seg button,.wd button,.bell,.check,.night-btn,.scale button,.btn.sm,.link,summary,.vg-x,.ad,.calchip,.g-pill,.yk-b,.switch,.hg-add,.hg-nb{position:relative}
+.info::after,.fixbtn::after,.more::after,.gamechip::after,.iconbtn::after,.icon-btn::after,.mode::after,.yk-b::after,.vg-chip::after,.nv-prb::after,.seg button::after,.wd button::after,.bell::after,.check::after,.night-btn::after,.scale button::after,.btn.sm::after,.link::after,.g-pill::after,.calchip::after,.switch::before,.ad::after,details.fold summary::after,.hg-add::after,.hg-nb::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);translate:-50% -50%;border-radius:inherit}
 .sheet,.overlay,.nm-body,.nr-body{overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){:where(button,[role="switch"],summary,a[href]):active{scale:none}}
 .nav button:active .gi{transform:scale(.9)}

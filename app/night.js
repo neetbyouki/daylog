@@ -31,6 +31,7 @@ function sheetHTML() {
       <div class="note" style="margin-top:8px"><span class="k">今月</span><div class="v">${list(mg)}</div></div>
       <div class="note" style="margin-top:8px"><span class="k">今週</span><div class="v">${list(wg)}</div></div>
       <div class="note" style="margin-top:8px"><span class="k">約束</span><div class="v">${pl.length ? pl.map((p, i) => `<div>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint">（${esc(p.min)}）</span></div>`).join('') : '<span class="muted">なし</span>'}</div></div>
+      ${yesterdayNightHTML()}
       <div class="eyebrow" style="margin-top:16px">今日の体調は？</div>${modeRow}
       <div class="row" style="margin-top:16px">${!mg.length ? '<button class="btn ghost" data-act="sheetGoGoals">目標の設定</button>' : ''}<span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
   }
@@ -148,8 +149,8 @@ A.okaeriSave = () => { const text = (S.drafts['okaeri-text'] || '').trim(); if (
 
 // 夜モード
 A.openNight = () => {
-  const now = new Date(); const d = today(); const y = addDays(d, -1);
-  if (now.getHours() >= 6 && now.getHours() < 12 && !(getDay(y).close && getDay(y).close.done) && ((getDay(y).entries || []).length || getDay(y).mode)) { S.sheet = { kind: 'which' }; render(); return; }
+  const d = today();
+  if (yesterdayUnclosed()) { S.sheet = { kind: 'which' }; render(); return; }
   startNight(d);
 };
 A.nightFor = d => { S.sheet = null; startNight(d); };

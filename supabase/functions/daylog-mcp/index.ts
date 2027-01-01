@@ -3,6 +3,7 @@
 // ・合言葉：Authorization: Bearer <合言葉>。表 push_keys の mcp_token_sha256（合言葉の SHA-256）とくらべる。合言葉そのものはどこにも置かない
 // ・道具の中身はデータベースの daylog_private.mcp_tool（public.daylog_mcp・service_role だけ）。カレンダーだけここで Google につなぐ
 // ・今までの記録を直す・消す道具はない。足したものには by: 'muse'
+// ・カレンダーの予定だけは消せる（2027-01-02・持ち主の頼み）：Daylog に出している4つのカレンダーの予定を event_id で。繰り返しの予定はその回だけ
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -85,7 +86,7 @@ async function calTool(uid: string, name: string, a: any) {
       for (const e of j.items || []) {
         if (!e || e.status === "cancelled" || !e.start) continue;
         const allDay = !e.start.dateTime;
-        events.push({ calendar: c.name, title: e.summary || "（タイトルなし）", all_day: allDay || undefined, start: allDay ? e.start.date : hmd(Date.parse(e.start.dateTime)), end: allDay ? e.end?.date : hmd(Date.parse(e.end?.dateTime || e.start.dateTime)), _t: allDay ? Date.parse(e.start.date + "T00:00:00+09:00") : Date.parse(e.start.dateTime) });
+        events.push({ calendar: c.name, event_id: e.id, recurring: e.recurringEventId ? true : undefined, title: e.summary || "（タイトルなし）", all_day: allDay || undefined, start: allDay ? e.start.date : hmd(Date.parse(e.start.dateTime)), end: allDay ? e.end?.date : hmd(Date.parse(e.end?.dateTime || e.start.dateTime)), _t: allDay ? Date.parse(e.start.date + "T00:00:00+09:00") : Date.parse(e.start.dateTime) });
       }
     }
     events.sort((x, y) => x._t - y._t); events.forEach((e) => delete e._t);
@@ -101,6 +102,20 @@ async function calTool(uid: string, name: string, a: any) {
     const rem = a.reminder_minutes === 0 ? [] : [{ method: "popup", minutes: Number(a.reminder_minutes) > 0 ? Math.min(Number(a.reminder_minutes), 1440) : 15 }];
     const j = await gcal(tok, "POST", `/calendars/${encodeURIComponent(cal.id)}/events`, { summary: title, description: a.note ? String(a.note).slice(0, 2000) : undefined, start: { dateTime: iso(start), timeZone: "Asia/Tokyo" }, end: { dateTime: iso(end), timeZone: "Asia/Tokyo" }, reminders: { useDefault: false, overrides: rem } });
     return { ok: true, calendar: cal.name, title, start: hmd(start), end: hmd(end), reminder: rem.length ? `${rem[0].minutes}分前` : "なし", event_id: j.id };
+  }
+  if (name === "delete_event") {
+    const id = String(a.event_id || "").trim(); if (!id) throw new Error("event_id が要る（list_events で確かめて）");
+    const pick = a.calendar ? cals.filter((c) => c.name === String(a.calendar).trim() || c.key === String(a.calendar).trim()) : cals;
+    if (!pick.length) throw new Error("そのカレンダーは Daylog のカレンダーではない（.｡oO・★・𖦹・🐼 のどれか）");
+    for (const c of pick) {
+      let e: any;
+      try { e = await gcal(tok, "GET", `/calendars/${encodeURIComponent(c.id)}/events/${encodeURIComponent(id)}`); } catch (_) { continue; }
+      if (!e || !e.id || e.status === "cancelled") continue;
+      await gcal(tok, "DELETE", `/calendars/${encodeURIComponent(c.id)}/events/${encodeURIComponent(id)}`, undefined, { sendUpdates: "none" });
+      const allDay = !e.start?.dateTime;
+      return { ok: true, deleted: { calendar: c.name, title: e.summary || "（タイトルなし）", start: allDay ? e.start?.date : hmd(Date.parse(e.start.dateTime)), end: allDay ? e.end?.date : hmd(Date.parse(e.end?.dateTime || e.start.dateTime)), recurring_instance: e.recurringEventId ? true : undefined } };
+    }
+    throw new Error("その予定が見つからない（もう消えているか、Daylog のカレンダーの予定ではない）");
   }
   throw new Error("unknown tool");
 }
@@ -125,10 +140,11 @@ const TOOLS = [
   { name: "add_memo", description: "メモ（ひとこと）を足す", inputSchema: S({ text: str("メモの本文") }, ["text"]), annotations: { readOnlyHint: false, destructiveHint: false } },
   { name: "get_night_status", description: "夜の締めの状態を読む：その日を締めたか（closed）、締めの気分・体調・一言、日中の気分・体調の平均、約束（まだ／半分／ふつう）、終えたタスク、寝る時刻（設定）。山浦が「今日を終わりにする」「寝る」と言ったら、最初にこれを読む。朝（6〜12時）に昨日を締めていなければ yesterday_unclosed が true", inputSchema: S({ date: str("YYYY-MM-DD（なければ今日。昨日まで）") }), annotations: { readOnlyHint: true } },
   { name: "close_day", description: "その日を締める（Daylogの夜モードを終えたのと同じ）。気分（mood）・体調（body）は必須で1〜5（1がいちばんしんどい）、一言（text）は任意。締めた時刻が寝た時刻として残る。山浦が終わりにすると言ってから呼ぶ。もう締めてある日に呼ぶと、数字と一言だけ直す（時刻は変わらない）", inputSchema: S({ mood: int("今日の気分 1〜5", 1, 5), body: int("今日の体調 1〜5", 1, 5), text: str("今日の一言（山浦の言葉のまま。なくてもいい）"), date: str("YYYY-MM-DD（なければ今日。昨日を締めるときだけ昨日の日付）") }, ["mood", "body"]), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
+  { name: "delete_event", description: "Google カレンダーの予定を1つ消す（Daylog に出している .｡oO・★・𖦹・🐼 の予定だけ）。event_id は list_events で確かめる。繰り返しの予定はその回だけ消える。山浦がはっきり「消して」と言ったときだけ使い、消す前にどの予定か（タイトルと日時）を伝える。元に戻す道具はない", inputSchema: S({ event_id: str("list_events の event_id"), calendar: str("その予定のカレンダーの名前（list_events の calendar。わかれば）") }, ["event_id"]), annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
   { name: "add_event", description: "Googleカレンダー「.｡oO」に予定を足す（Daylogの今日の流れに出る）。通知はふつう15分前", inputSchema: S({ title: str("予定の名前"), start: str("始まり YYYY-MM-DDTHH:MM（日本時間）か HH:MM（今日）"), end: str("終わり（なければ minutes か1時間）"), minutes: int("長さ（分）", 1, 1440), reminder_minutes: int("何分前に通知するか（0で通知なし、ふつう15）", 0, 1440), note: str("メモ（なくてもいい）") }, ["title", "start"]), annotations: { readOnlyHint: false, destructiveHint: false } },
 ];
 const DB_TOOLS = new Set(["get_mood", "get_day", "list_entries", "list_tasks", "list_memos", "add_entry", "set_mode", "add_task", "add_subtask", "complete_task", "complete_subtask", "add_memo", "get_night_status", "close_day"]);
-const INSTRUCTIONS = "Daylog は山浦（持ち主ひとり）の生活記録アプリ。1日の区切りは朝6時、時刻はすべて日本時間。気分・体調は1〜5で、1がいちばんしんどい。山浦の調子・予定・タスクについて答えるときは、推測せずに道具で読んでから答える。記録やタスクは山浦に頼まれたときだけ足す。今までの記録を直す・消す道具はない（Daylogの画面でやる）。\n夜の締め（山浦が「今日を終わりにする」「寝る」などと言ったとき）：まず get_night_status を読む。closed が true ならもう締めてあると短く伝える。まだなら、気分と体調を1〜5で1つずつ短く聞く（日中の平均があれば「だいたい3くらい？」のように添えてよい）。一言は聞いてもいいが、なくていいと言われたらそれ以上聞かない。答え済みのことは聞き直さない。説教・生活改善のアドバイスはしない。約束やタスクは山浦が話したときだけ触れる。山浦が終わりにすると言ってから close_day を呼び、締めたら『おやすみ』程度で短く終える。";
+const INSTRUCTIONS = "Daylog は山浦（持ち主ひとり）の生活記録アプリ。1日の区切りは朝6時、時刻はすべて日本時間。気分・体調は1〜5で、1がいちばんしんどい。山浦の調子・予定・タスクについて答えるときは、推測せずに道具で読んでから答える。記録やタスクは山浦に頼まれたときだけ足す。今までの記録を直す・消す道具はない（Daylogの画面でやる）。カレンダーの予定だけは delete_event で消せる：山浦がはっきり消してと言ったときだけ。list_events で該当の予定を探し、同じような予定が複数あれば「どれ？」と聞き、消す前にタイトルと日時を伝えて、消したら消したものを短く伝える。\n夜の締め（山浦が「今日を終わりにする」「寝る」などと言ったとき）：まず get_night_status を読む。closed が true ならもう締めてあると短く伝える。まだなら、気分と体調を1〜5で1つずつ短く聞く（日中の平均があれば「だいたい3くらい？」のように添えてよい）。一言は聞いてもいいが、なくていいと言われたらそれ以上聞かない。答え済みのことは聞き直さない。説教・生活改善のアドバイスはしない。約束やタスクは山浦が話したときだけ触れる。山浦が終わりにすると言ってから close_day を呼び、締めたら『おやすみ』程度で短く終える。";
 
 async function callTool(name: string, a: any) {
   if (DB_TOOLS.has(name)) {
@@ -136,7 +152,7 @@ async function callTool(name: string, a: any) {
     if (error) throw new Error(error.message);
     return data;
   }
-  if (name === "list_events" || name === "add_event") { const k = await keys(); return await calTool(k.owner_uid, name, a || {}); }
+  if (name === "list_events" || name === "add_event" || name === "delete_event") { const k = await keys(); return await calTool(k.owner_uid, name, a || {}); }
   throw new Error("その道具はない：" + name);
 }
 
@@ -146,7 +162,7 @@ async function handle(msg: any) {
   const err = (code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
   if (!msg || msg.jsonrpc !== "2.0" || typeof m !== "string") return err(-32600, "Invalid Request");
   if (id === undefined || id === null) return null; // 知らせ（notifications/initialized など）は返事なし
-  if (m === "initialize") return ok({ protocolVersion: (msg.params && msg.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "daylog", title: "Daylog", version: "1.1.0" }, instructions: INSTRUCTIONS });
+  if (m === "initialize") return ok({ protocolVersion: (msg.params && msg.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "daylog", title: "Daylog", version: "1.2.0" }, instructions: INSTRUCTIONS });
   if (m === "ping") return ok({});
   if (m === "tools/list") return ok({ tools: TOOLS });
   if (m === "tools/call") {
