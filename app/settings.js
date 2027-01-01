@@ -56,21 +56,21 @@ function settingsView() {
   h += `<h2 class="sec"><span>見た目</span></h2><div class="card settings"><div class="item"><div class="l">画面の見た目</div><div class="seg" role="group" aria-label="画面の見た目"><button data-act="setLook" data-arg="nova" aria-pressed="${look === 'nova'}">新しい見た目</button><button data-act="setLook" data-arg="classic" aria-pressed="${look === 'classic'}">前の見た目</button></div></div><div class="item"><div class="l">画面の動き</div><div class="seg" role="group" aria-label="画面の動き"><button data-act="setMotion" data-arg="full" aria-pressed="${!motionCalm()}">ふつう</button><button data-act="setMotion" data-arg="calm" aria-pressed="${motionCalm()}">控えめ</button></div></div></div>`;
   h += `<h2 class="sec"><span>朝と夜</span></h2><div class="card settings">
     ${pushItemHTML()}
-    <div class="item"><div class="l">寝る時刻<small>毎日の寝る時刻。今日だけ変えるときは、今日の流れの🌙の行の鉛筆から</small></div><input class="field" type="time" id="bed-time" value="${esc(bedSetting())}" data-onchg="setBedTime" aria-label="寝る時刻"></div>
+    <div class="item"><div class="l">寝る時刻${info('毎日の寝る時刻。今日だけ変えるときは、今日の流れの🌙の行の鉛筆から')}</div><input class="field" type="time" id="bed-time" value="${esc(bedSetting())}" data-onchg="setBedTime" aria-label="寝る時刻"></div>
     ${sw('bedtimeNotify', '寝る時刻の通知（45分前）')}
     ${sdSettingsHTML()}
     <div class="item"><div class="l">参加型の曜日</div><div class="wd">${WD.map((w, i) => `<button data-act="craftDay" data-arg="${i}" aria-pressed="${(st.craftDays || []).includes(i)}">${w}</button>`).join('')}</div></div>
   </div>`;
   h += `<h2 class="sec"><span>続ける仕組み</span></h2><div class="card settings">
-    ${sw('autoOpenBoot', 'PCを起動したときにDaylogを開く')}
+    ${sw('autoOpenBoot', 'PC起動時にDaylogを開く')}
     ${sw('okaeri', 'おかえり画面')}
-    ${sw('restQuiet', '休養の日は演出を止める')}
+    ${sw('restQuiet', '休養の日は演出なし')}
   </div>`;
   h += `<h2 class="sec"><span>今日の画面に出すカレンダー</span></h2><div class="card settings">${CFG.CALS.map(c => `<div class="item"><div class="l"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c.color};margin-right:8px"></span>${esc(c.name)}${c.key === 'app' ? '' : ''}</div><button class="switch" role="switch" aria-checked="${st.cals[c.key] !== false}" data-act="toggleCal" data-arg="${c.key}" aria-label="${esc(c.name)}を表示"></button></div>`).join('')}</div>`;
-  const pcTxt = { ok: `つながっている（${S.pcAt ? hm(S.pcAt) + 'に同期' : ''}${S.pcLastSeen ? ` · 見張り役の最後の連絡 ${hm(S.pcLastSeen)}` : ''}）`, none: 'まだつながっていない。PCの見張り役に合言葉を入れると届くようになる。', error: '同期に失敗した。少しして「今すぐ同期」を押してみて。', unknown: '確認中' }[S.pcStatus];
+  const pcTxt = { ok: `接続中（${S.pcAt ? hm(S.pcAt) + 'に同期' : ''}${S.pcLastSeen ? ` · 見張り役の最後の連絡 ${hm(S.pcLastSeen)}` : ''}）`, none: '未接続', error: '同期失敗（少しして「今すぐ同期」）', unknown: '確認中' }[S.pcStatus];
   h += `<h2 class="sec"><span>つながり</span></h2><div class="card settings">
-    <div class="item"><div class="l">Googleカレンダー<small>${S.mcp ? (S.gcalLinked === false ? 'まだ許可されていない。ログインし直すと許可できる。' : '') : '準備中'}</small></div><button class="btn sm" data-act="relogin">ログインし直す</button></div>
-    <div class="item"><div class="l">PCの見張り役<small>${pcTxt}</small></div>${S.pcStatus === 'ok' || S.pcStatus === 'error' ? `<div class="row"><button class="btn sm" data-act="syncPC">今すぐ同期</button></div>` : ''}</div>
+    <div class="item"><div class="l">Googleカレンダー<small>${S.mcp ? (S.gcalLinked === false ? '未許可（再ログインで許可）' : '') : '準備中'}</small></div><button class="btn sm" data-act="relogin">再ログイン</button></div>
+    <div class="item"><div class="l">PCの見張り役${S.pcStatus === 'none' ? info('PCの見張り役に合言葉を入れると届くようになる') : ''}<small>${pcTxt}</small></div>${S.pcStatus === 'ok' || S.pcStatus === 'error' ? `<div class="row"><button class="btn sm" data-act="syncPC">今すぐ同期</button></div>` : ''}</div>
     <div class="item"><div class="l">ログイン中<small>${esc((S.user && S.user.email) || '')}</small></div><button class="btn sm ghost" data-act="logout">ログアウト</button></div>
   </div>`;
   h += backupCardHTML();
@@ -80,10 +80,10 @@ function settingsView() {
 
 /* ── 記録の守り：Googleドライブへの毎週の保存・書き出し・エラーの記録 ── */
 const BK_ERR = {
-  scope: 'ドライブへの保存がまだ許可されていない。アプリ版で「ログインし直す」を押して、Googleドライブも許可して。',
-  needs_reauth: 'Googleの許可が切れた。アプリ版で「ログインし直す」を押して。',
-  no_google: 'Googleの許可がまだない。アプリ版で一度ログインし直して。',
-  api_off: 'Google Cloud で「Google Drive API」が有効になっていない。有効にすると、次から保存できる。',
+  scope: 'ドライブへの保存が未許可（アプリ版の「再ログイン」でGoogleドライブも許可）',
+  needs_reauth: 'Googleの許可切れ（アプリ版で「再ログイン」）',
+  no_google: 'Googleの許可なし（アプリ版で再ログイン）',
+  api_off: 'Google Cloud の「Google Drive API」が無効（有効化で保存可能）',
 };
 const mdhm = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${hm(ts)}`; };
 const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB');
@@ -105,16 +105,16 @@ function ensureImgStat(force) {
 }
 function imgStatHTML() {
   const st = S.imgStat || {};
-  let txt, pct = 0;
-  if (st.n === undefined) txt = st.err ? '数えられなかった。少しして開き直してみて。' : '数えています…';
+  let txt, pct = 0, tipTx = '';
+  if (st.n === undefined) txt = st.err ? '集計失敗（少しして開き直し）' : '集計中…';
   else {
     pct = st.bytes / IMG_LIMIT * 100;
     txt = `画像 ${st.n}枚・${mbText(st.bytes)}／1GB（${pct < 0.1 && st.bytes > 0 ? '0.1%未満' : pct.toFixed(pct < 10 ? 1 : 0) + '%'}）`;
     // 残りの枚数：今の平均の大きさで。まだ少ないうちは平均がぶれるので、1枚150KB以上として数える
-    if (st.n) { const per = Math.max(st.bytes / st.n, 150 * 1024); txt += `<br>あと約${Math.max(0, Math.floor((IMG_LIMIT - st.bytes) / per)).toLocaleString()}枚入る（1枚${mbText(per)}として）`; }
+    if (st.n) { const per = Math.max(st.bytes / st.n, 150 * 1024); tipTx = `あと約${Math.max(0, Math.floor((IMG_LIMIT - st.bytes) / per)).toLocaleString()}枚入る（1枚${mbText(per)}として）`; }
   }
   const warn = pct >= 80;
-  return `<div class="item imgstat"><div class="l">画像の置き場所<small>${txt}${warn ? '<br><span class="bk-err">そろそろいっぱい。古いノートの画像を整理するか、相談してほしい。</span>' : ''}</small>
+  return `<div class="item imgstat"><div class="l">画像の置き場所${tipTx ? info(tipTx) : ''}<small>${txt}${warn ? '<br><span class="bk-err">残りわずか（古いノートの画像の整理を）</span>' : ''}</small>
     <div class="imgbar${warn ? ' warn' : ''}" role="meter" aria-label="画像の置き場所の使用量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(1)}"><i style="width:${Math.min(100, Math.max(st.bytes ? 1 : 0, pct)).toFixed(2)}%"></i></div></div></div>`;
 }
 function backupCardHTML() {
@@ -122,23 +122,23 @@ function backupCardHTML() {
   const { b, waiting } = backupState();
   const web = !!window.daylogRelogin;
   let txt;
-  if (waiting) txt = '保存中…（1分ほどかかる）';
-  else if (b.ok === false && b.err) txt = `<span class="bk-err">${esc(BK_ERR[b.err] || `保存に失敗した（${b.err}）。少しして「今すぐ保存」を押してみて。`)}</span>${b.at ? `<br>最後に保存できたのは ${mdhm(b.at)}` : ''}`;
+  if (waiting) txt = '保存中…（約1分）';
+  else if (b.ok === false && b.err) txt = `<span class="bk-err">${esc(BK_ERR[b.err] || `保存失敗（${b.err}）。少しして「今すぐ保存」`)}</span>${b.at ? `<br>最後の保存：${mdhm(b.at)}` : ''}`;
   else if (b.ok && b.at) txt = `最後に保存：${mdhm(b.at)}（${b.reason === 'weekly' ? '毎週の自動' : '手動'}・${kb((b.file && b.file.size) || 0)}）`;
-  else txt = 'まだ一度も保存していない。';
+  else txt = '保存履歴なし';
   const relog = web && b.ok === false && /^(scope|needs_reauth|no_google)$/.test(b.err || '') && !waiting;
   const E = S.errView || {};
   let h = `<h2 class="sec"><span>記録の守り</span></h2><div class="card settings">
-    <div class="item"><div class="l">Googleドライブに保存<small>${txt}<br>毎週月曜の朝4:30に、ドライブの「Daylog バックアップ」フォルダへ自動で保存する（新しい12回分を残す）。</small></div><div class="row">${relog ? '<button class="btn sm" data-act="relogin">ログインし直す</button>' : ''}<button class="btn sm${relog ? ' ghost' : ''}" data-act="backupNow" ${waiting ? 'aria-disabled="true"' : ''}>${waiting ? '保存中…' : '今すぐ保存'}</button></div></div>
-    <div class="item"><div class="l">ファイルに書き出す</div><button class="btn sm" data-act="exportJson" ${S.exporting ? 'aria-disabled="true"' : ''}>${S.exporting ? '書き出し中…' : '書き出す'}</button></div>
+    <div class="item"><div class="l">Googleドライブに保存${info('毎週月曜の朝4:30に、ドライブの「Daylog バックアップ」フォルダへ自動で保存する（新しい12回分を残す）')}<small>${txt}</small></div><div class="row">${relog ? '<button class="btn sm" data-act="relogin">再ログイン</button>' : ''}<button class="btn sm${relog ? ' ghost' : ''}" data-act="backupNow" ${waiting ? 'aria-disabled="true"' : ''}>${waiting ? '保存中…' : '今すぐ保存'}</button></div></div>
+    <div class="item"><div class="l">ファイルに書き出し</div><button class="btn sm" data-act="exportJson" ${S.exporting ? 'aria-disabled="true"' : ''}>${S.exporting ? '書き出し中…' : '書き出す'}</button></div>
     ${imgStatHTML()}
-    <div class="item"><div class="l">画面で起きたエラー</div><button class="btn sm ghost" data-act="showErrors">${E.open ? '閉じる' : '見る'}</button></div>`;
+    <div class="item"><div class="l">画面のエラー</div><button class="btn sm ghost" data-act="showErrors">${E.open ? '閉じる' : '見る'}</button></div>`;
   if (E.open) {
     let body;
     if (E.loading) body = '<p class="faint">読み込み中…</p>';
     else if (E.error) body = `<p class="faint">${esc(E.error)}</p>`;
-    else if (!E.list || !E.list.length) body = '<p class="faint">記録されたエラーはない。</p>';
-    else body = `<ol class="errlist">${E.list.map(r => `<li><div class="er-h"><b>${esc(r.msg || '?')}</b>${r.n > 1 ? `<span class="er-n">×${r.n}</span>` : ''}</div><div class="er-m">${mdhm(r.at || r.seen)} · ${esc(r.src || '')} ${esc(r.ver || '')}${r.view ? ' · ' + esc(r.view) : ''} · ${esc(r.kind || '')}</div>${r.stack ? `<details><summary>くわしく</summary><pre>${esc(r.stack)}</pre></details>` : ''}</li>`).join('')}</ol><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm ghost" data-act="clearErrors">すべて消す</button></div>`;
+    else if (!E.list || !E.list.length) body = '<p class="faint">エラーなし</p>';
+    else body = `<ol class="errlist">${E.list.map(r => `<li><div class="er-h"><b>${esc(r.msg || '?')}</b>${r.n > 1 ? `<span class="er-n">×${r.n}</span>` : ''}</div><div class="er-m">${mdhm(r.at || r.seen)} · ${esc(r.src || '')} ${esc(r.ver || '')}${r.view ? ' · ' + esc(r.view) : ''} · ${esc(r.kind || '')}</div>${r.stack ? `<details><summary>くわしく</summary><pre>${esc(r.stack)}</pre></details>` : ''}</li>`).join('')}</ol><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn sm ghost" data-act="clearErrors">すべて削除</button></div>`;
     h += `<div class="item errbox">${body}</div>`;
   }
   return h + '</div>';
@@ -147,7 +147,7 @@ const actBackupNow = () => {
   if (backupState().waiting) return;
   putDoc('meta/backupreq', { at: Date.now() });
   S.meta = { ...(S.meta || {}), backupreq: { at: Date.now() } };
-  toast('Googleドライブへの保存を頼んだ。1分ほどで終わる。'); render();
+  toast('Googleドライブへの保存を開始（約1分）'); render();
 };
 async function loadErrors() {
   S.errView = { ...(S.errView || {}), open: true, loading: true, error: null }; render();
@@ -156,14 +156,14 @@ async function loadErrors() {
     S.errView = { open: true, loading: false, list: Array.isArray(list) ? list : [] };
   } catch (e) {
     const m = String((e && (e.message || e.code)) || e);
-    S.errView = { open: true, loading: false, error: /unknown action/.test(m) ? 'エラーを読む仕組みがまだサーバーに入っていない（準備中）。記録自体はされている。' : 'エラーの記録を読めなかった。少しして開き直してみて。' };
+    S.errView = { open: true, loading: false, error: /unknown action/.test(m) ? 'エラー表示は準備中（記録は保存済み）' : 'エラーの記録の読み込み失敗（少しして開き直し）' };
   }
   render();
 }
 const actShowErrors = () => { if (S.errView && S.errView.open) { S.errView = { open: false }; render(); return; } loadErrors(); };
 const actClearErrors = async () => {
-  try { await window.DaylogStore.errors.clear(); S.errView = { open: true, list: [] }; toast('エラーの記録を消した。'); }
-  catch (_) { toast('消せなかった。少しして、もう一度押してみて。'); }
+  try { await window.DaylogStore.errors.clear(); S.errView = { open: true, list: [] }; toast('エラーの記録を削除'); }
+  catch (_) { toast('削除失敗（少しして再試行）'); }
   render();
 };
 // 書き出し：画面が持っている記録＋ノートの画像を1つのJSONにする
@@ -193,10 +193,10 @@ const actExportJson = async () => {
     const { file, missing } = await buildExport();
     const d = new Date(); const name = `Daylog-${today()}_${pad(d.getHours())}${pad(d.getMinutes())}-export.json`;
     await saveFile(name, JSON.stringify(file));
-    toast(missing ? `書き出した（画像${missing}枚は読めなかったので入っていない）。` : '書き出した。');
+    toast(missing ? `書き出した（画像${missing}枚は読めなかったので入っていない）。` : '書き出し完了');
   } catch (e) {
     const code = e && e.code;
-    toast(code === 'declined' || code === 'dismissed' || code === 'cancelled' ? '書き出しをやめた。' : code === 'not_granted' ? 'ファイルの保存が許可されていない。' : '書き出せなかった。少しして、もう一度押してみて。');
+    toast(code === 'declined' || code === 'dismissed' || code === 'cancelled' ? '書き出しを中止' : code === 'not_granted' ? 'ファイルの保存が未許可' : '書き出し失敗（少しして再試行）');
   } finally { S.exporting = false; render(); }
 };
 A.setMotion = v => { try { if (v === 'calm') localStorage.setItem(MOTION_KEY, 'calm'); else localStorage.removeItem(MOTION_KEY); } catch (_) {} applyMotion(); render(); };
@@ -218,10 +218,15 @@ async function refreshPush() {
   render();
 }
 const PUSH_MSG = {
-  'need-home': 'iPhoneは、Safariの共有ボタン →「ホーム画面に追加」から開いたDaylogでオンにできる（iOS 16.4以降）。',
-  unsupported: 'このブラウザは通知に対応していない。',
-  denied: '通知が「許可しない」になっている。端末の設定 → 通知 → Daylog（またはブラウザ）で許可すると使える。',
-  elsewhere: 'この画面（claude.ai版）からは出せない。ホーム画面のDaylog（アプリ版）でオンにすると、どちらで書いた予定でも通知が来る。',
+  'need-home': 'ホーム画面のDaylogでオン可能',
+  unsupported: 'このブラウザは通知に非対応',
+  denied: '通知が「許可しない」',
+  elsewhere: 'アプリ版でオン可能',
+};
+const PUSH_TIP = { // やり方はホバー／タップで
+  'need-home': 'iPhoneは、Safariの共有ボタン →「ホーム画面に追加」から開いたDaylogでオンにできる（iOS 16.4以降）',
+  denied: '端末の設定 → 通知 → Daylog（またはブラウザ）で許可すると使える',
+  elsewhere: 'ホーム画面のDaylog（アプリ版）でオンにすると、どちらで書いた予定でも通知が来る',
 };
 function pushItemHTML() {
   const p = S.push; const st = p.state; const on = st === 'on';
@@ -233,26 +238,27 @@ function pushItemHTML() {
     : PUSH_MSG[st] || '確認中…';
   // 通知が届く端末。スマホがまだなら、スマホでオンにする手順
   const devs = p.devs || null; const mob = devs && devs.some(x => isPhoneUA(x.ua));
-  const devTxt = devs ? (devs.length ? `<br>届く端末：${devs.map(x => esc(devName(x.ua))).join('、')}` : '<br>届く端末：まだない') : '';
-  const phoneTip = devs && !mob ? `<br><span class="bk-err">スマホにはまだ届かない。</span>スマホでホーム画面のDaylogを開き、ここで「オンにする」を押すと届く。それまでは、Daylogが入れる予定にGoogleカレンダーの通知（15分前）も付ける。` : '';
-  return `<div class="item"><div class="l">Daylogからの通知${on ? ' <span class="pill">オン</span>' : ''}<small>${esc(small)}${devTxt}${phoneTip}${p.msg ? `<br>${esc(p.msg)}` : ''}</small></div><div class="row" style="gap:8px">${btn}</div></div>`;
+  const devTxt = devs ? (devs.length ? `<br>届く端末：${devs.map(x => esc(devName(x.ua))).join('、')}` : '<br>届く端末：なし') : '';
+  const phoneTip = devs && !mob ? '<br><span class="bk-err">スマホ：未設定</span>' : '';
+  const tip = devs && !mob ? 'スマホでホーム画面のDaylogを開き、ここで「オンにする」を押すと届く。それまでは、Daylogが入れる予定にGoogleカレンダーの通知（15分前）も付ける' : PUSH_TIP[st] || '';
+  return `<div class="item"><div class="l">Daylogからの通知${on ? ' <span class="pill">オン</span>' : ''}${tip ? info(tip) : ''}<small>${esc(small)}${devTxt}${phoneTip}${p.msg ? `<br>${esc(p.msg)}` : ''}</small></div><div class="row" style="gap:8px">${btn}</div></div>`;
 }
 A.pushOn = async () => {
   S.push.busy = true; S.push.msg = ''; render();
-  try { await window.daylogPush.enable(); S.push.state = 'on'; refreshPush(); if (!S.settings.pushOn) patchSettings({ pushOn: true }); toast('この端末に通知が来るようにした。「テスト」で確かめられる。'); }
-  catch (e) { const c = e && e.code; S.push.msg = PUSH_MSG[c] || '通知をオンにできなかった。' + (e && e.message ? '（' + e.message + '）' : ''); await refreshPush(); }
+  try { await window.daylogPush.enable(); S.push.state = 'on'; refreshPush(); if (!S.settings.pushOn) patchSettings({ pushOn: true }); toast('この端末の通知をオン（「テスト」で確認）'); }
+  catch (e) { const c = e && e.code; S.push.msg = PUSH_MSG[c] || '通知のオンに失敗' + (e && e.message ? '（' + e.message + '）' : ''); await refreshPush(); }
   finally { S.push.busy = false; render(); }
 };
 A.pushOff = async () => {
   S.push.busy = true; render();
-  try { await window.daylogPush.disable(); S.push.state = 'off'; refreshPush(); const n = await window.daylogPush.devices().catch(() => 1); if (!n) patchSettings({ pushOn: false }); toast('この端末の通知を止めた。'); }
-  catch (_) { toast('通知を止められなかった。'); }
+  try { await window.daylogPush.disable(); S.push.state = 'off'; refreshPush(); const n = await window.daylogPush.devices().catch(() => 1); if (!n) patchSettings({ pushOn: false }); toast('この端末の通知をオフ'); }
+  catch (_) { toast('通知のオフに失敗'); }
   finally { S.push.busy = false; render(); }
 };
 A.pushTest = async () => {
   S.push.busy = true; render();
-  try { const r = await window.daylogPush.test(); toast(r && r.sent ? 'テストの通知を送った。数秒で届く。' : 'テストの通知を送れなかった。オフ→オンをやり直してほしい。'); }
-  catch (_) { toast('テストの通知を送れなかった。'); }
+  try { const r = await window.daylogPush.test(); toast(r && r.sent ? 'テストの通知を送信（数秒で到着）' : 'テストの通知の送信失敗（オフ→オンでやり直し）'); }
+  catch (_) { toast('テストの通知の送信失敗'); }
   finally { S.push.busy = false; render(); }
 };
 // 設定
@@ -264,7 +270,7 @@ A.toggleSetting = k => { patchSettings({ [k]: !S.settings[k] }); schedulePCPush(
 A.toggleCal = k => { patchSettings({ cals: { ...S.settings.cals, [k]: !(S.settings.cals[k] !== false) } }); S.events = {}; loadEvents(today(), true); };
 A.craftDay = i => { const n = Number(i); const cur = S.settings.craftDays || []; patchSettings({ craftDays: cur.includes(n) ? cur.filter(x => x !== n) : [...cur, n].sort() }); };
 A.syncPC = () => syncPC();
-A.pushPC = async () => { await pushPCConfig(true); toast(S.pcCfgErr ? 'PCに送れなかった。' : 'PCに設定を送った。'); };
+A.pushPC = async () => { await pushPCConfig(true); toast(S.pcCfgErr ? 'PCへの送信失敗' : 'PCに設定を送信'); };
 
 
 /* ── PCの自動シャットダウン（2026-12-06）：オンオフと時刻。PCの見張り役が10分前・1分前に知らせてから終わらせる ── */
@@ -272,10 +278,10 @@ function sdSettingsHTML() {
   const c = S.settings.autoShutdown || {}; const b = sdBase(c); const eff = sdEffective(c, today());
   const locked = c.night && c.night.date === today() && (eff.on !== b.on || eff.time !== b.time);
   const notes = [];
-  if (locked) notes.push(`今夜は${eff.on ? eff.time : 'オフ'}のまま。変更は明日の夜から（0時を過ぎてから、ゆるくする変更をしたため）。`);
-  if (S.pcStatus !== 'ok') notes.push('PCの見張り役につながっていないと、PCには届かない。');
-  return `<div class="item"><div class="l">PCの自動シャットダウン<small>${b.on ? `${b.time}に休止状態にする（使えないPCはシャットダウン）。10分前と1分前に知らせる。延長は1晩に1回・15分。OBSが開いていたら、閉じてから30分後。` : 'オンにすると、決めた時刻にPCを終わらせる。'}</small>${notes.length ? `<small class="sd-wait">${esc(notes.join(' '))}</small>` : ''}</div><button class="switch" role="switch" aria-checked="${b.on}" data-act="sdToggle" aria-label="PCの自動シャットダウン"></button></div>
-    ${b.on ? `<div class="item"><div class="l">シャットダウンする時刻<small>0時を過ぎてから遅らせた分は、明日の夜から効く</small></div><input class="field" type="time" id="sd-time" value="${esc(b.time)}" data-onchg="sdTime" aria-label="シャットダウンする時刻"></div>` : ''}`;
+  if (locked) notes.push(`今夜は${eff.on ? eff.time : 'オフ'}のまま（0時以降のゆるめる変更は明日の夜から）`);
+  if (S.pcStatus !== 'ok') notes.push('PCの見張り役が未接続（PCに届かない）');
+  return `<div class="item"><div class="l">PCの自動シャットダウン${info('決めた時刻にPCを休止状態にする（使えないPCはシャットダウン）。10分前と1分前に知らせる。延長は1晩に1回・15分。OBSが開いていたら、閉じてから30分後。')}<small></small>${notes.length ? `<small class="sd-wait">${esc(notes.join(' '))}</small>` : ''}</div><button class="switch" role="switch" aria-checked="${b.on}" data-act="sdToggle" aria-label="PCの自動シャットダウン"></button></div>
+    ${b.on ? `<div class="item"><div class="l">シャットダウンする時刻${info('0時を過ぎてから遅らせた分は、明日の夜から効く')}</div><input class="field" type="time" id="sd-time" value="${esc(b.time)}" data-onchg="sdTime" aria-label="シャットダウンする時刻"></div>` : ''}`;
 }
 function sdApply(next) {
   const prev = S.settings.autoShutdown || {}; const nx = sdChange(prev, next);
@@ -293,5 +299,5 @@ A.setBedTime = v => {
   patchSettings({ bedTime: v });
   const d = today(); const bt = getDay(d).bedtime;
   if (getDay(d).mode && !closedAt(d) && !(bt && bt.by === 'user')) setBedtime(d, v, 'set');
-  toast(`寝る時刻を${v}にした。`);
+  toast(`寝る時刻：${v}`);
 };

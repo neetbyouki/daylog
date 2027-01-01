@@ -28,12 +28,12 @@ function noteRowHTML(n, opts = {}) {
   const fol = opts.showFolder && n.folder ? `<span class="nr-f">${MI.folder}${esc(folderName(n.folder))}</span>` : '';
   const th = n.imgs && n.imgs.length ? `<img class="nr-th" data-blob="${esc(n.imgs[0])}" alt="">` : '';
   const right = opts.trash
-    ? (S.noteKill === n.id ? `<div class="nr-act" role="group" aria-label="完全に消す？"><span class="faint">完全に消す？</span><button class="btn sm danger" data-act="noteDestroyYes" data-arg="${n.id}">消す</button><button class="btn sm ghost" data-act="noteDestroy" data-arg="">やめる</button></div>` : `<div class="nr-act"><button class="btn sm" data-act="noteRestore" data-arg="${n.id}">戻す</button><button class="btn sm nr-kill" data-act="noteDestroy" data-arg="${n.id}">完全に消す</button></div>`)
+    ? (S.noteKill === n.id ? `<div class="nr-act" role="group" aria-label="完全に削除？"><span class="faint">完全に削除？</span><button class="btn sm danger" data-act="noteDestroyYes" data-arg="${n.id}">消す</button><button class="btn sm ghost" data-act="noteDestroy" data-arg="">やめる</button></div>` : `<div class="nr-act"><button class="btn sm" data-act="noteRestore" data-arg="${n.id}">戻す</button><button class="btn sm nr-kill" data-act="noteDestroy" data-arg="${n.id}">完全に消す</button></div>`)
     : starBtn('noteFav', n.id, n.fav, 'このノート');
   return `<li class="nrow"><button class="nr-main" ${opts.trash ? 'disabled' : `data-act="noteOpen" data-arg="${n.id}"`}><span class="nr-t">${esc(title)}</span><span class="nr-s"><span class="nr-d">${noteWhen(n.updatedAt || n.createdAt)}</span>${esc(rest.slice(0, 80)) || '<span class="faint">本文なし</span>'}</span>${fol}</button>${th}${right}</li>`;
 }
 function memoItemHTML(m) {
-  const when = m.createdAt ? `${shortLabel(logicalDate(m.createdAt))} ${hm(m.createdAt)}${m.editedAt ? '（直した）' : ''}` : '';
+  const when = m.createdAt ? `${shortLabel(logicalDate(m.createdAt))} ${hm(m.createdAt)}${m.editedAt ? '（編集済み）' : ''}` : '';
   if (S.editMemo === m.id) return `<li class="memo editing"><div class="txt"><textarea class="field autosize" id="memo-edit" data-draft rows="2" aria-label="メモを直す。Ctrl＋Enterで保存">${esc(draft('memo-edit', m.text))}</textarea><div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn ghost sm" data-act="memoEditCancel">やめる</button><button class="btn primary sm" data-act="memoSave" data-arg="${m.id}">保存</button></div></div></li>`;
   const open = S.memoMenu === m.id;
   return `<li class="memo${m.fav ? ' fav' : ''}${fxc('new' + m.id, 'new')}"><div class="txt">${esc(m.text)}<div class="when">${when}</div>${open ? `<div class="mmenu"><button class="link" data-act="memoEdit" data-arg="${m.id}">直す</button><button class="link" data-act="memoToNote" data-arg="${m.id}">ノートにする</button><button class="link" data-act="memoToTask" data-arg="${m.id}">タスクにする</button><button class="link danger" data-act="memoDelete" data-arg="${m.id}">消す</button></div>` : ''}</div><div class="memo-side">${starBtn('memoFav', m.id, m.fav, 'このメモ')}<button class="gmore" data-act="memoMenu" data-arg="${m.id}" aria-expanded="${open}" aria-label="このメモの操作">⋯</button></div></li>`;
@@ -53,22 +53,22 @@ function memosView() {
     ? `<div class="mfav-head"><span class="mfav-t">${MI.star}お気に入り</span><button class="link" data-act="memoTab" data-arg="${S.memoTabPrev || 'quick'}">閉じる</button></div>`
     : `<div class="mtabs" role="tablist" aria-label="メモの種類">${[['quick', 'ひとこと', memos.length], ['notes', 'ノート', notes.length]].map(([k, l, n]) => `<button role="tab" data-act="memoTab" data-arg="${k}" aria-selected="${tab === k}">${l}<span class="mt-n">${num('mt' + k, n)}</span></button>`).join('')}</div>`;
   if (sOpen) {
-    h += `<div class="mbar"><div class="msearch">${MI.search}<input id="memo-q" data-draft type="search" enterkeyhint="search" placeholder="ひとこと・ノートをさがす" value="${esc(draft('memo-q'))}" aria-label="メモをさがす" autocomplete="off"><button class="msearch-x" data-act="memoSearchClear" aria-label="さがすのをやめる" title="さがすのをやめる">×</button></div>${favBtn}</div>`;
+    h += `<div class="mbar"><div class="msearch">${MI.search}<input id="memo-q" data-draft type="search" enterkeyhint="search" placeholder="ひとこと・ノートを検索" value="${esc(draft('memo-q'))}" aria-label="メモをさがす" autocomplete="off"><button class="msearch-x" data-act="memoSearchClear" aria-label="さがすのをやめる" title="さがすのをやめる">×</button></div>${favBtn}</div>`;
     if (q) return h + memoSearchHTML(q.toLowerCase());
     h += tabsHTML();
   } else {
     h += `<div class="mbar mbar-closed">${tabsHTML()}<button class="msearch-btn" data-act="memoSearchOpen" aria-label="メモをさがす" title="さがす">${MI.search}</button>${favBtn}</div>`;
   }
   if (tab === 'quick') {
-    h += `<div class="card" style="margin-top:12px"><div class="form"><div class="line memo-add"><textarea class="field grow autosize" id="memo-text" data-draft rows="1" placeholder="思いついたことを書く（改行できる）" aria-label="メモ。改行できる。Ctrl＋Enterで置く">${esc(draft('memo-text'))}</textarea><button class="btn primary" data-act="memoAdd" aria-label="メモを置く">＋</button></div></div></div>`;
+    h += `<div class="card" style="margin-top:12px"><div class="form"><div class="line memo-add"><textarea class="field grow autosize" id="memo-text" data-draft rows="1" placeholder="メモ" aria-label="メモ。改行できる。Ctrl＋Enterで置く">${esc(draft('memo-text'))}</textarea><button class="btn primary" data-act="memoAdd" aria-label="メモを置く">＋</button></div></div></div>`;
     const list = memos.sort(byFavNew);
     h += list.length ? `<ul class="memos">${list.map(memoItemHTML).join('')}</ul>`
-      : `<div class="empty">まだメモはない</div>`;
+      : `<div class="empty">メモなし</div>`;
     return h;
   }
   if (tab === 'fav') {
     const fn = notes.filter(n => n.fav).sort(byFavNew), fm = memos.filter(m => m.fav).sort(byFavNew);
-    if (!fn.length && !fm.length) return h + `<div class="empty">お気に入りはまだない</div>`;
+    if (!fn.length && !fm.length) return h + `<div class="empty">お気に入りなし</div>`;
     if (fn.length) h += `<h2 class="sec"><span>ノート</span></h2><ul class="nlist">${fn.map(n => noteRowHTML(n, { showFolder: true })).join('')}</ul>`;
     if (fm.length) h += `<h2 class="sec"><span>ひとこと</span></h2><ul class="memos">${fm.map(memoItemHTML).join('')}</ul>`;
     return h;
@@ -89,7 +89,7 @@ function memosView() {
     }
     if (tn) h += row('trash', MI.trash, '最近削除した項目', tn);
     h += `</ul>`;
-    if (!folders.length) h += `<div class="empty">フォルダはまだない</div>`;
+    if (!folders.length) h += `<div class="empty">フォルダなし</div>`;
     const recent = notes.sort(byFavNew).slice(0, 5);
     if (recent.length) h += `<h2 class="sec"><span>最近のノート</span></h2><ul class="nlist">${recent.map(n => noteRowHTML(n, { showFolder: true })).join('')}</ul>`;
     h += `<button class="nfab" data-act="noteNew" aria-label="新しいノート">${MI.compose}</button>`;
@@ -99,14 +99,14 @@ function memosView() {
   const list = (trash ? trashNotes() : f === 'all' ? notes : notes.filter(n => n.folder === f)).sort(trash ? (a, b) => b.trashed - a.trashed : byFavNew);
   h += `<div class="nhead"><button class="nback" data-act="nFolder" data-arg="">${MI.back}フォルダ</button><h2 class="nh-t">${esc(name)}<span class="mt-n">${list.length}</span></h2></div>`;
   h += list.length ? `<ul class="nlist">${list.map(n => noteRowHTML(n, { trash, showFolder: f === 'all' })).join('')}</ul>`
-    : `<div class="empty">${trash ? '最近消したノートはない。' : 'まだノートはない。右下のボタンで書き始められる。'}</div>`;
+    : `<div class="empty">${trash ? '最近削除したノートなし' : 'ノートなし'}</div>`;
   if (!trash) h += `<button class="nfab" data-act="noteNew" aria-label="このフォルダに新しいノート">${MI.compose}</button>`;
   return h;
 }
 function memoSearchHTML(q) {
   const hit = s => String(s || '').toLowerCase().includes(q);
   const fn = liveNotes().filter(n => hit(n.text) || hit(n.title)).sort(byFavNew), fm = Object.values(S.memos).filter(m => hit(m.text)).sort(byFavNew);
-  if (!fn.length && !fm.length) return `<div class="empty">「${esc(q)}」は見つからなかった。</div>`;
+  if (!fn.length && !fm.length) return `<div class="empty">「${esc(q)}」の結果なし</div>`;
   let h = '';
   if (fn.length) h += `<h2 class="sec"><span>ノート ${fn.length}</span></h2><ul class="nlist">${fn.map(n => noteRowHTML(n, { showFolder: true })).join('')}</ul>`;
   if (fm.length) h += `<h2 class="sec"><span>ひとこと ${fm.length}</span></h2><ul class="memos">${fm.map(memoItemHTML).join('')}</ul>`;
@@ -116,10 +116,10 @@ function memoSearchHTML(q) {
 A.memoMenu = id => { S.memoMenu = S.memoMenu === id ? null : id; render(); };
 A.memoEdit = id => { const m = S.memos[id]; if (!m) return; S.editMemo = id; S.memoMenu = null; S.drafts['memo-edit'] = m.text; render(); setTimeout(() => { const t = $('#memo-edit'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 30); };
 A.memoEditCancel = () => { S.editMemo = null; render(); };
-A.memoSave = id => { const m = S.memos[id]; if (!m) return; const text = String(S.drafts['memo-edit'] || '').replace(/\n{3,}/g, '\n\n').trim(); if (!text) return; const nm = { ...m, text, editedAt: Date.now() }; S.memos[id] = nm; S.editMemo = null; render(); putDoc('memos/' + id, nm); toast('メモを直した。'); };
+A.memoSave = id => { const m = S.memos[id]; if (!m) return; const text = String(S.drafts['memo-edit'] || '').replace(/\n{3,}/g, '\n\n').trim(); if (!text) return; const nm = { ...m, text, editedAt: Date.now() }; S.memos[id] = nm; S.editMemo = null; render(); putDoc('memos/' + id, nm); toast('メモを編集'); };
 A.memoAdd = () => { const text = (S.drafts['memo-text'] || '').replace(/\n{3,}/g, '\n\n').trim(); if (!text) { shake($('#memo-text')); return; } const id = uid(); const m = { id, text, createdAt: Date.now() }; fx('new' + id); S.drafts['memo-text'] = ''; S.memos[id] = m; render(); putDoc('memos/' + id, m); };
-A.memoDelete = (id, el) => { if (leaveThen(el, 'li.memo', () => A.memoDelete(id))) return; const m = S.memos[id]; if (!m) return; delete S.memos[id]; render(); delDoc('memos/' + id); S.undo = () => { S.memos[id] = m; render(); putDoc('memos/' + id, m); }; toast('メモを消した。', true); };
-A.memoToTask = id => { const m = S.memos[id]; if (!m) return; const tid = uid(); const t = { id: tid, title: m.text.split('\n')[0].slice(0, 120), status: 'open', steps: [], createdAt: Date.now(), fromMemo: id }; S.tasks[tid] = t; delete S.memos[id]; render(); putDoc('tasks/' + tid, t); delDoc('memos/' + id); toast('タスクにした。タスクの画面にある。'); };
+A.memoDelete = (id, el) => { if (leaveThen(el, 'li.memo', () => A.memoDelete(id))) return; const m = S.memos[id]; if (!m) return; delete S.memos[id]; render(); delDoc('memos/' + id); S.undo = () => { S.memos[id] = m; render(); putDoc('memos/' + id, m); }; toast('メモを削除', true); };
+A.memoToTask = id => { const m = S.memos[id]; if (!m) return; const tid = uid(); const t = { id: tid, title: m.text.split('\n')[0].slice(0, 120), status: 'open', steps: [], createdAt: Date.now(), fromMemo: id }; S.tasks[tid] = t; delete S.memos[id]; render(); putDoc('tasks/' + tid, t); delDoc('memos/' + id); toast('タスクに追加'); };
 /* ── ノートを書く画面（太字・下線・斜体・取り消し線・見出し・リスト・チェックリスト・画像）
    画面の描き直しで消えないよう、この部分だけは自分で持っている要素を #ne-host に差し込む ── */
 const NOTE_TAGS = { B: 'b', STRONG: 'b', U: 'u', INS: 'u', I: 'i', EM: 'i', S: 's', STRIKE: 's', DEL: 's', BR: 'br', DIV: 'div', P: 'div', SECTION: 'div', ARTICLE: 'div', HEADER: 'div', FOOTER: 'div', PRE: 'div', TR: 'div', UL: 'ul', OL: 'ol', LI: 'li', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h3', H5: 'h3', H6: 'h3', BLOCKQUOTE: 'blockquote' };
@@ -173,7 +173,7 @@ function noteImage(file) {
       let r = enc(1600, 0.8); if (r.src.length > 700000) r = enc(1280, 0.72); if (r.src.length > 1100000) r = enc(1024, 0.65);
       resolve(r);
     };
-    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('この画像は読めなかった')); };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像の読み込み失敗')); };
     im.src = url;
   });
 }
@@ -215,8 +215,8 @@ const NE = (() => {
     el.querySelector('.ne-more').addEventListener('click', () => { E.menu = !E.menu; menu(); });
     el.querySelector('.ne-menu').addEventListener('click', e => {
       const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
-      if (m === 'move') { flush(); save({ folder: b.dataset.f || null }, true); E.menu = false; menu(); top(); toast(b.dataset.f ? `「${folderName(b.dataset.f)}」に移した。` : 'フォルダから出した。'); }
-      else if (m === 'copy') { const t = noteText(clean()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('文字だけコピーした。'), () => toast('コピーできなかった。')); E.menu = false; menu(); }
+      if (m === 'move') { flush(); save({ folder: b.dataset.f || null }, true); E.menu = false; menu(); top(); toast(b.dataset.f ? `「${folderName(b.dataset.f)}」に移動` : 'フォルダの外へ移動'); }
+      else if (m === 'copy') { const t = noteText(clean()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('文字だけコピー'), () => toast('コピー失敗')); E.menu = false; menu(); }
       else if (m === 'del') { E.menu = false; menu(); A.noteTrash(E.id); }
     });
     body.addEventListener('input', () => { firstLine(); E.dirty = true; status('…'); clearTimeout(E.timer); E.timer = setTimeout(flush, 700); syncTools(); });
@@ -300,13 +300,13 @@ const NE = (() => {
   async function addImages(files) {
     const n = S.notes[E.id]; if (!n) return; restoreRange();
     for (const f of files.slice(0, 10)) {
-      status('画像を入れている…');
+      status('画像を追加中…');
       try {
         const r = await noteImage(f); const id = 'b' + uid();
         S.db.blob.put(id, { id, note: E.id, mime: 'image/jpeg', w: r.w, h: r.h, src: r.src, at: Date.now() });
         document.execCommand('insertHTML', false, `<img data-blob="${id}" src="${r.src}" alt=""><div><br></div>`); tidy();
         E.imgs.add(id);
-      } catch (e) { toast((e && e.message) || '画像を入れられなかった。'); }
+      } catch (e) { toast((e && e.message) || '画像の追加に失敗'); }
     }
     E.dirty = true; flush();
   }
@@ -329,7 +329,7 @@ const NE = (() => {
     const n = S.notes[E.id];
     if (html === n.html) { status(''); return; }
     save({ html, text, title: (text.split('\n')[0] || '').slice(0, 80), imgs: [...new Set([...inHtml, ...[...E.imgs].filter(id => !inHtml.includes(id))])] });
-    status('保存した'); setTimeout(() => status(''), 1500); meta();
+    status('保存済み'); setTimeout(() => status(''), 1500); meta();
   }
   function top() {
     const n = S.notes[E.id]; if (!n || !E.el) return;
@@ -343,7 +343,7 @@ const NE = (() => {
     const box = E.el.querySelector('.ne-menu'); box.hidden = !E.menu; E.el.querySelector('.ne-more').setAttribute('aria-expanded', String(E.menu));
     if (!E.menu) return; const n = S.notes[E.id] || {};
     const fs = Object.values(S.nfolders).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-    box.innerHTML = `<div class="ne-m-l">フォルダに移す</div><div class="ne-m-f">${fs.map(f => `<button type="button" data-m="move" data-f="${f.id}" aria-pressed="${n.folder === f.id}">${MI.folder}${esc(f.name)}</button>`).join('')}<button type="button" data-m="move" data-f="" aria-pressed="${!n.folder}">フォルダなし</button></div>${fs.length ? '' : '<div class="faint small">フォルダはメモの「ノート」で作れる。</div>'}<div class="ne-m-row"><button type="button" class="link" data-m="copy">文字だけコピー</button><button type="button" class="link danger" data-m="del">このノートを消す</button></div>`;
+    box.innerHTML = `<div class="ne-m-l">フォルダに移す</div><div class="ne-m-f">${fs.map(f => `<button type="button" data-m="move" data-f="${f.id}" aria-pressed="${n.folder === f.id}">${MI.folder}${esc(f.name)}</button>`).join('')}<button type="button" data-m="move" data-f="" aria-pressed="${!n.folder}">フォルダなし</button></div>${fs.length ? '' : '<div class="faint small">フォルダなし（ノートの画面で作成）</div>'}<div class="ne-m-row"><button type="button" class="link" data-m="copy">文字だけコピー</button><button type="button" class="link danger" data-m="del">このノートを消す</button></div>`;
   }
   function load() {
     const n = S.notes[E.id]; const body = E.el.querySelector('.ne-body');
@@ -396,7 +396,7 @@ A.nfDelete = id => {
   for (const n of moved) { const nn = { ...n, folder: null }; S.notes[n.id] = nn; putDoc('notes/' + n.id, nn); }
   render();
   S.undo = () => { S.nfolders[id] = f; putDoc('nfolders/' + id, f); for (const n of moved) { const cur = S.notes[n.id]; if (cur) { const nn = { ...cur, folder: id }; S.notes[n.id] = nn; putDoc('notes/' + n.id, nn); } } render(); };
-  toast(`フォルダ「${f.name}」を消した。中のノート${moved.length}件は「すべてのノート」にある。`, true);
+  toast(`フォルダ「${f.name}」を削除（ノート${moved.length}件は「すべてのノート」へ）`, true);
 };
 A.noteNew = () => {
   const id = 'n' + uid(), now = Date.now();
@@ -413,11 +413,11 @@ A.noteTrash = id => {
   S.undo = () => { const cur = S.notes[id]; if (!cur) return; const back = { ...cur }; delete back.trashed; S.notes[id] = back; putDoc('notes/' + id, back); render(); };
   toast(`ノートを「最近削除した項目」に移した（${NOTE_TRASH_DAYS}日で完全に消える）。`, true);
 };
-A.noteRestore = id => { const n = S.notes[id]; if (!n) return; const nn = { ...n }; delete nn.trashed; if (nn.folder && !S.nfolders[nn.folder]) nn.folder = null; S.notes[id] = nn; putDoc('notes/' + id, nn); render(); toast('ノートを戻した。'); };
+A.noteRestore = id => { const n = S.notes[id]; if (!n) return; const nn = { ...n }; delete nn.trashed; if (nn.folder && !S.nfolders[nn.folder]) nn.folder = null; S.notes[id] = nn; putDoc('notes/' + id, nn); render(); toast('ノートを復元'); };
 function noteDestroy(id) { const n = S.notes[id]; if (!n) return; delete S.notes[id]; delDoc('notes/' + id); for (const b of n.imgs || []) if (S.db && S.db.blob) S.db.blob.del(b); }
 // 完全に消すのは戻せないので、その場で1回たずねる（消す／やめる）
 A.noteDestroy = id => { S.noteKill = id || null; render(); };
-A.noteDestroyYes = id => { S.noteKill = null; noteDestroy(id); render(); toast('ノートを完全に消した。'); };
+A.noteDestroyYes = id => { S.noteKill = null; noteDestroy(id); render(); toast('ノートを完全に削除'); };
 // ひとこと → ノート：本文をそのままノートにして開く（元のひとことは消す。元に戻せる）
 A.memoToNote = id => {
   const m = S.memos[id]; if (!m) return; const nid = 'n' + uid(), now = Date.now();
@@ -426,7 +426,7 @@ A.memoToNote = id => {
   S.notes[nid] = n; delete S.memos[id]; S.memoMenu = null; putDoc('notes/' + nid, n); delDoc('memos/' + id);
   S.memoTab = 'notes'; S.nOpen = nid; render();
   S.undo = () => { if (NE.id === nid) NE.unmount(); S.nOpen = null; delete S.notes[nid]; delDoc('notes/' + nid); S.memos[id] = m; putDoc('memos/' + id, m); S.memoTab = 'quick'; render(); };
-  toast('ノートにした。続きを書ける。', true);
+  toast('ノートに変換', true);
 };
 // 「最近削除した項目」で30日たったノートを片付ける（1日1回）
 function purgeNoteTrash() { const lim = Date.now() - NOTE_TRASH_DAYS * 864e5; for (const n of trashNotes()) if (n.trashed < lim) noteDestroy(n.id); }

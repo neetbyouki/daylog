@@ -47,7 +47,7 @@ let saved = null; let fail = 0; const ok = (c, m) => { console.log((c ? 'OK  ' :
   const txt = () => p.evaluate(() => document.body.innerText);
   ok((await txt()).includes('最後に保存：'), '最後の保存が出る');
   await p.waitForTimeout(600);
-  ok((await txt()).includes('画像 2枚・3.3MB／1GB（0.3%）') && (await txt()).includes('あと約'), '画像の置き場所の使用量が出る: ' + ((await txt()).match(/画像 .*?）/) || [''])[0]);
+  ok((await txt()).includes('画像 2枚・3.3MB／1GB（0.3%）') && (await p.evaluate(() => [...document.querySelectorAll('.info')].some(e => (e.dataset.tip || '').includes('あと約')))), '画像の置き場所の使用量が出る: ' + ((await txt()).match(/画像 .*?）/) || [''])[0]);
   await p.locator('text=記録の守り').scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   await p.screenshot({ path: 'bk-settings.png' });
   // エラーを起こす（同じものは1行にまとまる）
@@ -60,7 +60,7 @@ let saved = null; let fail = 0; const ok = (c, m) => { console.log((c ? 'OK  ' :
   ok((await txt()).includes('テスト用のエラー') && (await txt()).includes('×3'), 'エラー一覧が読める');
   await p.locator('.errlist').scrollIntoViewIfNeeded(); await p.screenshot({ path: 'bk-errors.png' });
   await p.click('[data-act="clearErrors"]'); await p.waitForTimeout(500);
-  ok(errRows.length === 0 && (await txt()).includes('記録されたエラーはない'), 'エラーを消せる');
+  ok(errRows.length === 0 && (await txt()).includes('エラーなし'), 'エラーを消せる');
   // 今すぐ保存
   await p.click('[data-act="backupNow"]'); await p.waitForTimeout(2500);
   const req = docs.get('meta/backupreq');
@@ -70,14 +70,14 @@ let saved = null; let fail = 0; const ok = (c, m) => { console.log((c ? 'OK  ' :
   put('meta', 'backup', { ok: false, err: 'scope', errMsg: 'x', triedAt: Date.now(), reqAt: req.data.at, busyAt: 0, at: Date.now() - 86400e3 });
   await p.waitForTimeout(17000);
   const t2 = await txt();
-  ok(t2.includes('ドライブへの保存がまだ許可されていない') && !t2.includes('保存中…'), '失敗の理由が出る');
+  ok(t2.includes('ドライブへの保存が未許可') && !t2.includes('保存中…'), '失敗の理由が出る');
   await p.locator('text=記録の守り').scrollIntoViewIfNeeded(); await p.screenshot({ path: 'bk-scope.png' });
   // 書き出し
   await p.click('[data-act="exportJson"]'); await p.waitForTimeout(2500);
   ok(saved && /^Daylog-\d{4}-\d\d-\d\d_\d{4}-export\.json$/.test(saved.filename), 'ファイル名: ' + (saved && saved.filename));
   const j = saved && JSON.parse(saved.data);
   ok(j && j.app === 'Daylog' && j.collections.settings && j.collections.notes.n1 && j.collections.blobs && j.collections.blobs.b1 && !j.collections.meta?.backupreq, '中身（設定・ノート・画像あり、依頼は入れない）');
-  ok((await txt()).includes('書き出した'), '書き出したと出る');
+  ok((await txt()).includes('書き出し完了'), '書き出したと出る');
   ok(perr.filter(m => !/テスト用のエラー|約束のエラー/.test(m)).length === 0, 'ほかの画面エラーなし: ' + perr.join(' / '));
   await b.close(); console.log(fail ? `NG ${fail}` : 'ALL OK'); process.exit(fail ? 1 : 0);
 })();

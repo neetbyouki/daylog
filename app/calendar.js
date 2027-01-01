@@ -4,12 +4,12 @@
 /* ───────── カレンダー ───────── */
 function calErr(e) {
   const c = e && e.code;
-  if (c === 'needs_reauth') return 'Googleカレンダーの接続が切れている。claude.aiの「設定 → コネクタ」でつなぎ直すと戻る。';
-  if (c === 'server_not_connected') return 'Googleカレンダーがつながっていない。claude.aiの「設定 → コネクタ」で追加すると表示される。';
+  if (c === 'needs_reauth') return 'Googleカレンダーの接続切れ（claude.aiの「設定 → コネクタ」で再接続）';
+  if (c === 'server_not_connected') return 'Googleカレンダー未接続（claude.aiの「設定 → コネクタ」で追加）';
   if (c === 'selection_required') return 'Googleカレンダーのつなぎ先が複数ある。表示された選択画面で1つ選んでほしい。';
-  if (c === 'not_in_manifest' || c === 'blocked_by_policy') return 'このページでGoogleカレンダーが許可されていない。右上のメニューの「権限」から許可できる。';
-  if (c === 'approval_required') return 'Googleカレンダーを読む許可がまだ。下のボタンで許可できる。';
-  return 'Googleカレンダーを一時的に読めなかった。少ししてから再読み込みしてほしい。';
+  if (c === 'not_in_manifest' || c === 'blocked_by_policy') return 'Googleカレンダー未許可（右上のメニューの「権限」で許可）';
+  if (c === 'approval_required') return 'Googleカレンダー未許可（下のボタンで許可）';
+  return 'Googleカレンダーの読み込み失敗（少しして再読み込み）';
 }
 function normEvents(payload, cal, d) {
   const list = (payload && payload.events) || [];
@@ -134,7 +134,7 @@ function calView() {
   let h = headerHTML('カレンダー', `<span>${label}</span>${st.loading ? '<span class="thinking">読み込み中</span>' : ''}`, `<button class="btn primary" data-act="calNew" data-arg="">${lu('plus', 16)}予定</button>`);
   h += `<div class="row" style="margin-top:8px"><div class="seg" role="group" aria-label="表示の切り替え"><button data-act="calMode" data-arg="week" aria-pressed="${c.mode === 'week'}">週</button><button data-act="calMode" data-arg="month" aria-pressed="${c.mode === 'month'}">月</button></div><button class="btn sm" data-act="calToday">今日</button><span class="spacer"></span>${S.mcp ? `<button class="iconbtn" data-act="calReload" aria-label="読み込み直す" title="読み込み直す">${ICON.reload}</button>` : ''}<button class="btn sm" data-act="calMove" data-arg="-1" aria-label="前へ">${lu('chevron-left', 18)}</button><button class="btn sm" data-act="calMove" data-arg="1" aria-label="次へ">${lu('chevron-right', 18)}</button></div>`;
   h += `<div class="calchips" role="group" aria-label="表示するカレンダー">${CFG.CALS.map(k => `<button class="calchip" style="--c:${k.color}" data-act="calHide" data-arg="${k.key}" aria-pressed="${!hide[k.key]}">${esc(k.name)}</button>`).join('')}</div>`;
-  if (!S.mcp) h += `<div class="err" style="margin-top:8px">Googleカレンダーにつながっていないので、予定を出せない。</div>`;
+  if (!S.mcp) h += `<div class="err" style="margin-top:8px">Googleカレンダー未接続</div>`;
   if (st.error) h += `<div class="err" style="margin-top:8px">${esc(st.error.msg)}${st.error.code === 'approval_required' ? ' <button class="btn sm" data-act="calReload">許可して読み込む</button>' : ''}</div>`;
   h += c.mode === 'week' ? weekGrid(r, list) : monthGrid(r, list);
   h += `<div class="faint" style="font-size:12px;margin-top:8px;text-align:right">${info(`1日は朝6時で区切っている（深夜1時の予定は前の日の列に入る）。予定をタップすると変更・削除、${c.mode === 'week' ? '空いている時間' : '日付'}をタップすると追加できる。`)}</div>`;
@@ -217,10 +217,10 @@ function calSheetHTML() {
       <span class="lb">終わり</span><div class="row"><input class="field" type="date" id="cs-ed" data-draft value="${g('cs-ed')}" ${dis} aria-label="終わりの日">${s.allDay ? '' : `<input class="field" type="time" id="cs-et" data-draft value="${g('cs-et')}" ${dis} aria-label="終わりの時刻">`}</div>
       ${isNew ? `<span class="lb">通知</span><div><select class="field" id="cs-rem" data-draft aria-label="通知">${rem.map(([v, l]) => `<option value="${v}" ${g('cs-rem', '10') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     </div>
-    ${s.rec ? '<div class="faint" style="font-size:12px;margin-top:8px">繰り返しの予定。変える・消すのはこの回だけ。</div>' : ''}
-    ${!editable ? '<div class="faint" style="font-size:12px;margin-top:8px">祝日のカレンダーは変えられない。</div>' : ''}
+    ${s.rec ? '<div class="faint" style="font-size:12px;margin-top:8px">繰り返しの予定（変更・削除はこの回のみ）</div>' : ''}
+    ${!editable ? '<div class="faint" style="font-size:12px;margin-top:8px">祝日のカレンダーは変更不可</div>' : ''}
     ${s.err ? `<div class="err" style="margin-top:8px">${esc(s.err)}</div>` : ''}
-    ${editable ? `<div class="row" style="margin-top:16px">${!isNew ? `<button class="btn ${s.confirmDel ? 'danger' : 'ghost'}" data-act="csDelete" ${s.saving ? 'disabled' : ''}>${s.confirmDel ? '本当に消す' : '消す'}</button>${s.confirmDel ? '<button class="btn ghost" data-act="csKeep">やめる</button>' : ''}` : ''}<span class="spacer"></span><button class="btn primary" data-act="csSave" ${s.saving ? 'disabled' : ''}>${s.saving ? '送っている…' : isNew ? '追加する' : '保存する'}</button></div>` : ''}
+    ${editable ? `<div class="row" style="margin-top:16px">${!isNew ? `<button class="btn ${s.confirmDel ? 'danger' : 'ghost'}" data-act="csDelete" ${s.saving ? 'disabled' : ''}>${s.confirmDel ? '本当に消す' : '消す'}</button>${s.confirmDel ? '<button class="btn ghost" data-act="csKeep">やめる</button>' : ''}` : ''}<span class="spacer"></span><button class="btn primary" data-act="csSave" ${s.saving ? 'disabled' : ''}>${s.saving ? '送信中…' : isNew ? '追加する' : '保存する'}</button></div>` : ''}
   </div></div>`;
 }
 
@@ -250,7 +250,7 @@ A.calNew = arg => {
 A.calOpen = arg => {
   const i = String(arg).indexOf('|'); const cal = arg.slice(0, i), id = arg.slice(i + 1);
   const e = findEvent(cal, id);
-  if (!e) { const snap = Object.values(S.days).some(x => x && x.evsnap && (x.evsnap.list || []).some(y => y.cal === cal && y.id === id)); toast(snap ? 'この予定は、いまのカレンダーでは見つからない（この日の流れには、その日の形で残している）。' : '予定が見つからなかった。再読み込みしてみて。'); return; }
+  if (!e) { const snap = Object.values(S.days).some(x => x && x.evsnap && (x.evsnap.list || []).some(y => y.cal === cal && y.id === id)); toast(snap ? 'カレンダーに見当たらない予定（今日の流れには残す）' : '予定が見つからない（要再読み込み）'); return; }
   S.calSheet = { mode: 'edit', id, cal, rec: !!e.rec, editable: calEditable(cal), title: e.title, allDay: !!e.allDay, wasAllDay: !!e.allDay };
   if (e.allDay) Object.assign(S.drafts, { 'cs-title': e.title, 'cs-sd': e.sd, 'cs-ed': addDays(e.ed, -1) < e.sd ? e.sd : addDays(e.ed, -1), 'cs-st': '10:00', 'cs-et': '11:00' });
   else Object.assign(S.drafts, { 'cs-title': e.title, 'cs-sd': ymd(new Date(e.start)), 'cs-st': hm(e.start), 'cs-ed': ymd(new Date(e.end)), 'cs-et': hm(e.end) });
@@ -268,13 +268,13 @@ A.csSave = async () => {
   const cal = s.mode === 'new' ? (g('cs-cal') || 'app') : s.cal; const c = calOf(cal);
   let startTime, endTime;
   const sd = g('cs-sd'); let ed = g('cs-ed') || sd;
-  if (!sd) return csFail('始まりの日を入れてほしい。');
+  if (!sd) return csFail('始まりの日が未入力');
   if (s.allDay) {
-    if (ed < sd) return csFail('終わりの日が始まりより前になっている。');
+    if (ed < sd) return csFail('終わりの日が始まりより前');
     startTime = sd + 'T00:00:00'; endTime = addDays(ed, 1) + 'T00:00:00';
   } else {
-    const st = g('cs-st'), et = g('cs-et'); if (!st || !et) return csFail('時刻を入れてほしい。');
-    if (`${ed}T${et}` <= `${sd}T${st}`) { if (ed === sd) ed = addDays(sd, 1); else return csFail('終わりが始まりより前になっている。'); }
+    const st = g('cs-st'), et = g('cs-et'); if (!st || !et) return csFail('時刻が未入力');
+    if (`${ed}T${et}` <= `${sd}T${st}`) { if (ed === sd) ed = addDays(sd, 1); else return csFail('終わりが始まりより前'); }
     startTime = `${sd}T${st}:00`; endTime = `${ed}T${et}:00`;
   }
   s.saving = true; s.err = null; render();
@@ -290,7 +290,7 @@ A.csSave = async () => {
       const input = { calendarId: c.id, eventId: s.id, summary: title, startTime, endTime };
       if (s.allDay) input.allDay = true; else if (s.wasAllDay) input.allDay = false;
       await S.mcp.callTool(CFG.GCAL, 'update_event', input);
-      toast('予定を変えた。');
+      toast('予定を変更');
     }
     S.calSheet = null; afterCalWrite();
   } catch (e) { csFail(calWriteErr(e)); }
@@ -299,7 +299,7 @@ A.csDelete = async () => {
   const s = S.calSheet; if (!s || s.saving || !S.mcp) return;
   if (!s.confirmDel) { s.confirmDel = true; render(); return; }
   s.saving = true; s.err = null; render();
-  try { await S.mcp.callTool(CFG.GCAL, 'delete_event', { calendarId: calOf(s.cal).id, eventId: s.id }); S.calSheet = null; toast('予定を消した。'); afterCalWrite(); }
+  try { await S.mcp.callTool(CFG.GCAL, 'delete_event', { calendarId: calOf(s.cal).id, eventId: s.id }); S.calSheet = null; toast('予定を削除'); afterCalWrite(); }
   catch (e) { csFail(calWriteErr(e)); }
 };
 // 予定を動かす：先に画面を変えてから、Googleカレンダーに書く（断られたら元に戻す）
@@ -309,7 +309,7 @@ async function moveEvent(cal, id, ns, ne, prev) {
   if (!S.mcp) return;
   try {
     await S.mcp.callTool(CFG.GCAL, 'update_event', { calendarId: calOf(cal).id, eventId: id, startTime: isoLocal(new Date(ns)), endTime: isoLocal(new Date(ne)) });
-    if (prev) { S.undo = () => moveEvent(cal, id, prev.s, prev.e, null); toast(`予定を ${hm(ns)}〜${hm(ne)} にした。`, true); } else toast('もとに戻した。');
+    if (prev) { S.undo = () => moveEvent(cal, id, prev.s, prev.e, null); toast(`予定を ${hm(ns)}〜${hm(ne)} に変更`, true); } else toast('取り消し完了');
     setTimeout(afterCalWrite, 600);
   } catch (e) { if (prev) upd(prev.s, prev.e); toast(calWriteErr(e)); afterCalWrite(); }
 }

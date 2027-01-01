@@ -26,19 +26,19 @@ def rep(s, old, new):
     return s.replace(old, new)
 
 # 本体の「つなぎ」の呼び出しを claude.ai 版のものに差し替える
-js = rep(js, "  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogを読み込めなかった。開き直してほしい。'; render(); return; }",
-            "  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogはclaude.aiの中で開くと動く。'; render(); return; }")
+js = rep(js, "  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogの読み込み失敗（要開き直し）'; render(); return; }",
+            "  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogはclaude.aiの中でのみ動作'; render(); return; }")
 js = rep(js, "const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);",
             "const [db, user] = await Promise.all([__rt.use('db'), __rt.use('user')]);")
 js = rep(js, "  window.claude.use('mcp').then(m =>", "  __rt.use('mcp').then(m =>")
-js = rep(js, "  if (!db) { S.fatal = '記録の保存先につながらなかった。開き直してほしい。'; render(); return; }",
-            "  if (!db) { S.fatal = 'Supabaseのコネクタにつながらなかった。claude.aiの設定でSupabaseをつないで、開き直してほしい。'; render(); return; }")
-js = rep(js, "  S.fatal = '記録を読み込めなかった。今の記録は消えていない（読み込めるまで何も書き込まない）。少し待ってもう一度読み込んでほしい。';",
-            "  S.fatal = 'Supabaseから記録を読めなかった。今の記録は消えていない（読み込めるまで何も書き込まない）。Supabaseの使用を許可しているか確かめて、もう一度読み込んでほしい。';")
+js = rep(js, "  if (!db) { S.fatal = '保存先に接続できず（要開き直し）'; render(); return; }",
+            "  if (!db) { S.fatal = 'Supabaseのコネクタに接続できず（claude.aiの設定でSupabaseを接続して開き直し）'; render(); return; }")
+js = rep(js, "  S.fatal = '記録の読み込み失敗（今の記録は無事。読み込めるまで書き込み停止）';",
+            "  S.fatal = 'Supabaseから記録の読み込み失敗（今の記録は無事。Supabaseの使用の許可を確認して再読み込み）';")
 # 設定の「つながり」：ログイン関係は claude.ai 版では使わないので、説明に差し替える
 i = js.index('    <div class="item"><div class="l">Googleカレンダー<small>')
-j = js.index('    <div class="item"><div class="l">PCの見張り役<small>')
-js = js[:i] + '    <div class="item"><div class="l">このページ<small>claude.ai版。データはアプリ版（https://neetbyouki.github.io/daylog/）と同じ。もう一方で書いた分は15秒ほどで出てくる。</small></div></div>\n' + js[j:]
+j = js.index('    <div class="item"><div class="l">PCの見張り役')
+js = js[:i] + '    <div class="item"><div class="l">このページ<button class="info" data-tip="データはアプリ版（https://neetbyouki.github.io/daylog/）と同じ。もう一方で書いた分は15秒ほどで出てくる" aria-label="データはアプリ版と同じ。もう一方で書いた分は15秒ほどで出てくる">i</button><small>claude.ai版</small></div></div>\n' + js[j:]
 k = js.index('    <div class="item"><div class="l">ログイン中<small>')
 js = js[:k] + js[js.index('\n', k) + 1:]
 

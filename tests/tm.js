@@ -112,7 +112,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   await p.click('[data-act="timerPause"]'); await p.waitForTimeout(1300); ok('再開で進む', (await q('#tm-digits')) !== p1);
   // 作業の終わり（画面の前で）：記録して、休憩を出す。勝手に始めない
   await setTM({ __in: 2000 }, 5200);
-  ok('作業が終わると自動で全画面が開く（やった時間）', (await q('#tm-state')) === '作業した' && (await q('#tm-digits')) === '30:00', (await q('#tm-state')) + ' ' + (await q('#tm-digits')));
+  ok('作業が終わると自動で全画面が開く（やった時間）', (await q('#tm-state')) === '作業完了' && (await q('#tm-digits')) === '30:00', (await q('#tm-state')) + ' ' + (await q('#tm-digits')));
   ok('休憩を出す（5分）', (await q('[data-act="timerBreak"]')) === '5分休憩' && !!(await p.$('[data-act="timerWork"]')) && !!(await p.$('[data-act="timerReset"]')));
   ok('点がひとつ増える', await p.evaluate(() => document.querySelectorAll('.tm-cyc i.on').length === 1));
   ok('作業の分を今日の流れに残す（1回だけ）', tmEntries().length === 1 && tmEntries()[0].text === '⏱ 動画の構成を書く（30分）', JSON.stringify(tmEntries()));

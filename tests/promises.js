@@ -73,7 +73,7 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   check('流れからも消える', !/着替える/.test(await flowTxt()));
   // ぜんぶ
   for (const id of ['p1', 'p2', 'p3']) { await p.click(`.yk-b[data-arg="${id}"]`); await p.waitForTimeout(350); }
-  check('3つ守れたら知らせ', /ぜんぶ守れた/.test(await p.evaluate(() => document.body.innerText)));
+  check('3つ守れたら知らせ', /全達成/.test(await p.evaluate(() => document.body.innerText)));
   check('ぜんぶのときは並びが光る', await p.$('.yk-bar.all') !== null);
   // 休養の日：最低ラインだけを出す
   await p.click('.yk-b[data-arg="p3"]'); await p.waitForTimeout(250); await p.click('.yk-b[data-arg="p3"]'); await p.waitForTimeout(300); // p3 を戻す
@@ -84,7 +84,7 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   // 夜モード：目標と約束
   await p.click('[data-act="openNight"]'); await p.waitForTimeout(500);
   let nt0 = await p.evaluate(() => document.body.innerText);
-  check('夜モードの1つめは「今日の振り返り」', /今日の振り返り/.test(nt0) && /起きてから/.test(nt0) && /約束/.test(nt0) && !/起きる時刻|明日の予定/.test(nt0), nt0.slice(0, 300));
+  check('夜モードの1つめは「今日の振り返り」', /今日の振り返り/.test(nt0) && /起床/.test(nt0) && /約束/.test(nt0) && !/起きる時刻|明日の予定/.test(nt0), nt0.slice(0, 300));
   await p.screenshot({ path: 'pr-night-review.png' });
   await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
   await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
@@ -94,7 +94,7 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   check('夜モードで状態が見える', /① 着替える\s*（上だけ）/.test(nt) && /③ アニメ見る\s*（半分）/.test(nt) && !/最低ライン/.test(nt), nt);
   await p.click('.yk-check[data-arg="p3"]'); await p.waitForTimeout(500);
   check('夜モードでもチェックできる', day().promises.p3 === 'min');
-  nt = await p.evaluate(() => document.body.innerText); check('ぜんぶ守れた日の一言', /ぜんぶ守れた日。/.test(nt));
+  nt = await p.evaluate(() => document.body.innerText); check('ぜんぶ守れた日の一言', /全達成/.test(nt));
   // 寝る前チェック → 星座（2026-12-30 ペットの一言を外した）
   await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
   nt = await p.evaluate(() => document.body.innerText); check('4つめは「寝る前チェック」', /寝る前チェック/.test(nt), nt.slice(0, 200));
@@ -111,7 +111,7 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   check('目標の欄に「約束」の行', /約束/.test(gt) && !/習慣/.test(gt), gt);
   await p.click('[data-act="goalEdit"]'); await p.waitForTimeout(300);
   gt = await p.evaluate(() => document.querySelector('.goals').innerText);
-  check('編集に「自分との約束」と中身', /自分との約束/.test(gt) && /② 外に出る\s*（すこし）/.test(gt) && !/最低ライン/.test(gt) && /まだの約束を知らせる/.test(gt), gt);
+  check('編集に「自分との約束」と中身', /自分との約束/.test(gt) && /② 外に出る\s*（すこし）/.test(gt) && !/最低ライン/.test(gt) && /未達成の約束の通知/.test(gt), gt);
   await p.evaluate(() => document.querySelector('.goals').scrollIntoView()); await p.screenshot({ path: 'pr-goals.png' });
   check('3つあるので＋は出ない', !(await p.$('[data-act="promiseEdit"][data-arg="new"]')));
   await p.click('[data-act="promiseEdit"][data-arg="p2"]'); await p.waitForTimeout(300);
@@ -141,7 +141,7 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   await p.click('[data-act="go"][data-arg="sky"]'); await p.waitForTimeout(800);
   await p.evaluate(() => { const b = document.querySelector('[data-act="openReview"]') || [...document.querySelectorAll('button')].find(x => /ふりかえり/.test(x.innerText)); if (b) b.click(); }); await p.waitForTimeout(700);
   const rv = await p.evaluate(() => document.body.innerText);
-  check('ふりかえりに「守った約束」', /守った約束/.test(rv), (rv.match(/.{0,30}守った約束.{0,10}/) || [''])[0]);
+  check('ふりかえりに「達成した約束」', /達成した約束/.test(rv), (rv.match(/.{0,30}達成した約束.{0,10}/) || [''])[0]);
   const pc = await p.evaluate(() => { const c = [...document.querySelectorAll('.chart')].find(x => /約束を守れた割合/.test(x.innerText)); return c ? { t: c.innerText, line: !!c.querySelector('polyline'), dots: c.querySelectorAll('circle').length, tips: [...c.querySelectorAll('rect[data-tip]')].map(r => r.dataset.tip) } : null; });
   check('約束の折れ線グラフ', !!pc && /この期間 \d+%/.test(pc.t) && pc.line && pc.dots >= 2, pc && { t: pc.t, dots: pc.dots });
   check('グラフの点：昨日1/3・今日3/3', !!pc && pc.tips.some(t => /守れた 1\/3（33%）・うちふつう 1/.test(t)) && pc.tips.some(t => /守れた 3\/3（100%）[\s\S]*今日はまだ途中/.test(t)), pc && pc.tips.filter(t => /守れた/.test(t)));

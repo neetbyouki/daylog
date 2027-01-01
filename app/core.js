@@ -167,7 +167,7 @@ S.dbState = { pending: 0, offline: false, error: null };
 window.addEventListener('daylog-db', e => {
   const s = e.detail || {}; const prevErr = S.dbState.error;
   S.dbState = s;
-  if (s.error && (!prevErr || prevErr.at !== s.error.at)) toast('書き込みを1つ保存できなかった（受け付けてもらえない内容だった）。もう一度試してほしい。');
+  if (s.error && (!prevErr || prevErr.at !== s.error.at)) toast('保存失敗（受け付けられない内容）');
   render();
 });
 function dbStateHTML() {
@@ -186,10 +186,10 @@ function enqueue(key, fn) {
 }
 function dbMsg(e) {
   const c = e && e.code;
-  if (c === 'quota_exceeded') return '保存先がいっぱいで保存できなかった。古いメモやタスクを消すと空く。';
-  if (c === 'resource_exhausted') return '書き込みが続きすぎて保存が止まった。少し待ってからもう一度。';
-  if (c === 'revoked' || c === 'not_granted') return '保存の権限がなくなった。ページを開き直してほしい。';
-  return '保存できなかった。通信が戻ったらもう一度試して。';
+  if (c === 'quota_exceeded') return '保存失敗：保存先が満杯（古いメモ・タスクの削除で空く）';
+  if (c === 'resource_exhausted') return '保存停止：書き込みが多すぎ（少し待って再試行）';
+  if (c === 'revoked' || c === 'not_granted') return '保存の権限切れ（要開き直し）';
+  return '保存失敗（通信の回復後に再試行）';
 }
 // 記録をまだ読み込めていないときに書くと、サーバーの記録を空の内容で上書きしてしまうので、書かない
 function canWrite() { return !!S.db && S.ready && !S.loadFailed; }
@@ -474,7 +474,7 @@ const draft = (id, fb = '') => S.drafts[id] != null ? S.drafts[id] : fb;
 
 function mainHTML() {
   if (S.fatal) return `<div class="center-msg"><h1>Daylog</h1><p class="muted">${esc(S.fatal)}</p>${S.loadFailed ? '<button class="btn" data-a="reloadPage">もう一度読み込む</button>' : ''}</div>`;
-  if (!S.ready) return `<div class="center-msg"><h1>Daylog</h1><p class="thinking">記録を読み込んでいる</p></div>`;
+  if (!S.ready) return `<div class="center-msg"><h1>Daylog</h1><p class="thinking">読み込み中</p></div>`;
   const views = { today: todayView, cal: calView, tasks: tasksView, memos: memosView, goals: tasksView, sky: skyView, review: skyView, settings: settingsView };
   const body = (views[S.view] || todayView)();
   return `<div class="frame ${S.view === 'today' ? 'has-composer' : ''}${todayWide() ? ' t2' : ''}">${navHTML()}<main class="main">${body}</main></div>`;

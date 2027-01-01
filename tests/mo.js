@@ -58,8 +58,8 @@ let ok = true; const check = (n, c, x) => { console.log((c ? 'OK  ' : 'NG  ') + 
   if (!(await p.$(cell(Y)))) await p.click('button[data-act="calMove"][data-arg="-1"]'), await p.waitForTimeout(800);
   await p.click(cell(Y)); await p.waitForTimeout(1200);
   const txt = await p.evaluate(() => { const s = document.querySelector('#mo-day'); return s ? s.innerText : ''; });
-  check('選んだ日の流れが出る', /この日の流れ/.test(txt) && /動画編集/.test(txt) && /なんかしんどい/.test(txt) && /起きた/.test(txt), txt.slice(0, 400));
-  check('睡眠のまとまり（寝た→起きた）', /睡眠/.test(txt) && /起きた/.test(txt));
+  check('選んだ日の流れが出る', /この日の流れ/.test(txt) && /動画編集/.test(txt) && /なんかしんどい/.test(txt) && /起床/.test(txt), txt.slice(0, 400));
+  check('睡眠のまとまり（就寝→起床）', /睡眠/.test(txt) && /起床/.test(txt));
   check('体調・ゲーム・締め・習慣のチップ', await p.evaluate(() => [...document.querySelectorAll('.md-chip')].map(x => x.textContent.trim())).then(a => (console.log('  chips', a), a.some(x => /不調/.test(x)) && a.some(x => /3時間1分/.test(x)) && a.some(x => /締め/.test(x)) && a.some(x => /お風呂/.test(x)))));
   check('見るだけ（⋯・✎・予定の⋯なし）', await p.evaluate(() => { const s = document.querySelector('#mo-day'); return !s.querySelector('.more, .fixbtn, .evmore'); }));
   check('ゲームの帯（2本・後ろは目安を過ぎて濃い）', await p.evaluate(() => { const s = document.querySelector('#mo-day'); return [s.querySelectorAll('.gm-band:not(.late)').length, s.querySelectorAll('.gm-band.late').length, s.querySelectorAll('.gm-chip').length]; }).then(a => (console.log('  bands', a), a[0] === 2 && a[1] === 1 && a[2] === 2)));

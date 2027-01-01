@@ -5,10 +5,10 @@
 function claudeErr(e) {
   const c = e && e.code;
   if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) { S.claudeOff = true; return null; }
-  if (c === 'rate_limited') return 'Claudeが混み合っているか、使える量の上限に近い。少し時間をおいて。';
-  if (c === 'session_expired') return 'claude.aiにログインし直すとClaudeが使えるようになる。';
+  if (c === 'rate_limited') return 'Claudeが混雑中か上限間近（少し時間をおいて）';
+  if (c === 'session_expired') return 'Claude未接続（claude.aiに再ログイン）';
   if (c === 'cancelled') return null;
-  return 'Claudeから返事をもらえなかった。もう一度押してみて。';
+  return 'Claudeの返事なし（再試行）';
 }
 async function askJSON(prompt, tier = 'default', cache) {
   if (!S.sample || S.claudeOff) throw { code: 'not_granted' };
@@ -100,7 +100,7 @@ function claudeCard(d) {
   if (!claudeReady()) return '';
   const day = getDay(d); const mode = day.mode; if (!mode) return '';
   let say;
-  if (S.busy.sug) say = '<div class="cl-say thinking">考えている</div>';
+  if (S.busy.sug) say = '<div class="cl-say thinking">考え中</div>';
   else if (day.suggest && day.suggest.mode === mode) say = `<div class="cl-say">${esc(day.suggest.text)}</div>`;
   else return '';
   const again = day.suggest && day.suggest.mode === mode ? '別の一言' : '一言をもらう';
@@ -164,7 +164,7 @@ function bedSideHTML(d, done) {
   if (done) {
     const act = (bt && bt.actual) || closedAt(d);
     if (act && bt && bt.time) { const diff = Math.round((act - slotDate(d, bt.time).getTime()) / 6e4); out.push(`<span class="fl-sub">${Math.abs(diff) < 5 ? '決めた時刻どおり' : diff > 0 ? `決めた時刻+${fmtMin(diff)}` : `決めた時刻−${fmtMin(-diff)}`}</span>`); }
-    if (act) out.push(fixBtn('sleep:' + d, '寝た時刻を直す'));
+    if (act) out.push(fixBtn('sleep:' + d, '就寝時刻を直す'));
     return out.join('');
   }
   if (bt && bt.eventId && day.mode !== 'rest') out.push(`<span class="bell" data-tip="45分前に通知" aria-label="45分前に通知">${ICON.bell}</span>`);
@@ -208,10 +208,10 @@ function timelineHTML(d, o = {}) {
     : ro ? (evSnapped(d) ? `<span class="faint snapnote" data-tip="その日の終わりの予定の形で残している">${lu('clock', 14)}その日のまま</span>` : '')
     : S.mcp ? `<button class="iconbtn plusbtn" data-act="todayPlan" aria-label="今日の予定を足す" title="今日の予定を足す">${lu('plus', 18)}</button><button class="iconbtn" data-act="reloadEvents" aria-label="予定を読み込み直す" title="読み込み直す">${ICON.reload}</button>` : '';
   let h = `<h2 class="sec"><span>${esc(o.title || '今日の流れ')}</span><span class="r">${tools}</span></h2>`;
-  if (!S.mcp) h += `<div class="err">Googleカレンダーにつながっていない</div>`;
+  if (!S.mcp) h += `<div class="err">Googleカレンダー未接続</div>`;
   if (st.error) h += `<div class="err">${esc(st.error.msg)}${st.error.code === 'approval_required' ? ' <button class="btn sm" data-act="reloadEvents">許可して読み込む</button>' : ''}</div>`;
   if (!rows.some(r => r.kind !== 'now')) {
-    h += `<div class="empty">${ro ? (d > today() ? '予定なし' : '記録なし') : 'まだ何もない'}</div>`;
+    h += `<div class="empty">${ro ? (d > today() ? '予定なし' : '記録なし') : 'なし'}</div>`;
     return h;
   }
   const fixOr = (key, label, inner) => ro ? inner : S.timeFix && S.timeFix.key === key ? timeFixHTML() : inner + fixBtn(key, label);
@@ -245,9 +245,9 @@ function timelineHTML(d, o = {}) {
       // 睡眠のまとまり：左の列に寝た時刻と起きた時刻。睡眠の長さは寝た時刻の行に
       const w = rng.wake; const slept = prevSleep && prevSleep < w; const long = slept && w - prevSleep > 20 * 3600e3;
       const sRow = slept
-        ? `<div class="fr fr-s"><time>${hm(prevSleep)}</time><div class="c2"><span class="sl-d"${long ? ' data-tip="前の晩に寝た時刻が違うかも"' : ''}>睡眠 ${durText(w - prevSleep)}${long ? '？' : ''}</span>${fixOr('sleep:' + y, '前の晩に寝た時刻を直す', '')}</div></div>`
+        ? `<div class="fr fr-s"><time>${hm(prevSleep)}</time><div class="c2"><span class="sl-d"${long ? ' data-tip="前夜の就寝時刻、要確認"' : ''}>睡眠 ${durText(w - prevSleep)}${long ? '？' : ''}</span>${fixOr('sleep:' + y, '前夜の就寝時刻を直す', '')}</div></div>`
         : '';
-      const wRow = `<div class="fr fr-w"><time>${hm(w)}</time><div class="c2"><span class="fl-lb">${lu('sunrise', 14)}起きた</span>${fixOr('wake:' + d, '起きた時刻を直す', '')}${slept ? '' : `<span class="fl-sub">前の晩の就寝 —</span>${fixOr('sleep:' + y, '前の晩に寝た時刻を直す', '')}`}</div></div>`;
+      const wRow = `<div class="fr fr-w"><time>${hm(w)}</time><div class="c2"><span class="fl-lb">${lu('sunrise', 14)}起床</span>${fixOr('wake:' + d, '起床時刻を直す', '')}${slept ? '' : `<span class="fl-sub">前の晩の就寝 —</span>${fixOr('sleep:' + y, '前夜の就寝時刻を直す', '')}`}</div></div>`;
       lis.push(`<li class="fl-sleep${slept ? '' : ' solo'}" data-ts="${slept ? prevSleep : w}" data-te="${w}">${sRow}${wRow}</li>`);
     } else if (r.kind === 'now') {
       lis.push(`<li class="fl fl-now" data-ts="${now}"><time>${hm(now)}</time><div class="c2"><span>いま</span></div></li>`);
@@ -259,7 +259,7 @@ function timelineHTML(d, o = {}) {
     } else {
       const x = r.x; const c = calOf(x.cal); const key = x.cal + '|' + x.id; const on = isOn(x);
       const list = (kids.get(key) || []).sort((a, b) => a.t - b.t);
-      const state = x.canceled ? '<span class="evstate">キャンセル</span>' : x.endedAt ? `<span class="evstate">早めに終えた</span>` : '';
+      const state = x.canceled ? '<span class="evstate">キャンセル</span>' : x.endedAt ? `<span class="evstate">早めに終了</span>` : '';
       const meta = state + (x.canceled ? '' : bellHTML(x));
       // 中に記録がない予定は1行：左に「始まり／終わり」を縦に並べる。記録があるときは終わりをまとまりの一番下に
       const solo = !list.length && !on && S.evMenu !== key;
@@ -321,7 +321,7 @@ function gameLinesFor(ul) { // ゲームの帯（今日の画面と、カレン�
     const dur = durText(g.min * 6e4);
     const lateFrom = target && g.to > target ? Math.max(g.from, target) : null;
     const lateTxt = lateFrom ? `\nうち寝る時刻（${hm(target)}）を過ぎてから ${durText(g.to - lateFrom)}` : '';
-    const tip = `${g.name}\n${hm(g.from)}〜${live ? 'いま' : hm(g.to)}（${dur}${live ? '・続いている' : ''}）${lateTxt}`;
+    const tip = `${g.name}\n${hm(g.from)}〜${live ? 'いま' : hm(g.to)}（${dur}${live ? '・継続中' : ''}）${lateTxt}`;
     const band = document.createElement('div');
     band.className = 'gm-band' + (live ? ' live' : ''); band.setAttribute('aria-hidden', 'true');
     band.style.top = y1 + 'px'; band.style.height = (y2 - y1) + 'px';
@@ -372,11 +372,11 @@ function effEvents(d) {
 function evMenuHTML(d, x, key) {
   const now = Date.now(); const started = x.start <= now; const over = x.end <= now;
   const b = [];
-  if (x.canceled) b.push(`<button class="link" data-act="evRestore" data-arg="${esc(key)}">キャンセルを取り消す</button>`);
-  else if (x.endedAt) b.push(`<button class="link" data-act="evRestore" data-arg="${esc(key)}">終了を取り消す</button>`);
+  if (x.canceled) b.push(`<button class="link" data-act="evRestore" data-arg="${esc(key)}">キャンセル取り消し</button>`);
+  else if (x.endedAt) b.push(`<button class="link" data-act="evRestore" data-arg="${esc(key)}">終了取り消し</button>`);
   else {
     if (started && !over) b.push(`<button class="link" data-act="evEnd" data-arg="${esc(key)}">いま終わった（${hm(now)}）</button>`);
-    b.push(`<button class="link danger" data-act="evCancel" data-arg="${esc(key)}">${over || started ? 'やらなかった（キャンセル）' : 'キャンセルする'}</button>`);
+    b.push(`<button class="link danger" data-act="evCancel" data-arg="${esc(key)}">${over || started ? '未実施（キャンセル）' : 'キャンセル'}</button>`);
   }
   const note = '';
   return `<div class="evmenu">${b.join('')}${note}</div>`;
@@ -424,7 +424,7 @@ A.pick = arg => { const [k, v] = arg.split(':'); const n = Number(v); S.comp[k] 
 A.toggleNap = () => { S.comp.nap = !S.comp.nap; render(); };
 A.sendEntry = () => {
   const ta = $('#composer-text'); const text = (ta ? ta.value : '').trim(); const c = S.comp;
-  if (!text && !c.mood && !c.body && !c.nap) { toast('1行書くか、スコアを選ぶと記録できる。'); return; }
+  if (!text && !c.mood && !c.body && !c.nap) { toast('1行かスコアで記録'); return; }
   const d = today(); const day = getDay(d);
   const e = clean({ id: uid(), t: Date.now(), text, mood: c.mood || undefined, body: c.body || undefined, nap: c.nap || undefined });
   S.comp = { mood: 0, body: 0, nap: false };
@@ -439,7 +439,7 @@ A.eeNap = (v, el) => { S.drafts['ee-nap'] = el.checked ? 'on' : ''; };
 /* ── 起きた・寝た時刻を手で直す（さりげない ✎ から） ── */
 const fixBtn = (key, label) => `<button class="fixbtn" data-act="timeFix" data-arg="${key}" aria-label="${label}" title="${label}">${lu('pencil', 12)}</button>`;
 function timeFixHTML() {
-  const f = S.timeFix; const label = f.kind === 'wake' ? '起きた時刻' : '寝た時刻';
+  const f = S.timeFix; const label = f.kind === 'wake' ? '起床時刻' : '就寝時刻';
   return `<span class="timefix" role="group" aria-label="${label}を直す"><span class="faint">${label}</span><input type="time" class="field" id="tf-time" value="${esc(f.value || '')}" aria-label="${label}"><button class="btn primary sm" data-act="timeFixSave">保存</button><button class="btn ghost sm" data-act="timeFixCancel">やめる</button></span>`;
 }
 A.timeFix = key => {
@@ -452,18 +452,18 @@ A.timeFix = key => {
 A.timeFixCancel = () => { S.timeFix = null; render(); };
 A.timeFixSave = async () => {
   const f = S.timeFix; const el = $('#tf-time'); const v = el ? el.value : '';
-  if (!f || !/^\d{1,2}:\d{2}$/.test(v)) { toast('時刻を入れてほしい。'); return; }
+  if (!f || !/^\d{1,2}:\d{2}$/.test(v)) { toast('時刻が未入力'); return; }
   S.timeFix = null;
   if (f.kind === 'bed') {
     // 今日の寝る時刻だけ変える（設定の毎日の寝る時刻はそのまま）
     const t = v.padStart(5, '0'); await setBedtime(f.d, t, 'user');
-    toast(`今日の寝る時刻を${t}にした。`); render(); return;
+    toast(`今日の寝る時刻：${t}`); render(); return;
   }
   if (f.kind === 'wake') {
     // 起きた時刻：その日の朝（6時より前を選んだら、その日の早朝として扱う）
     const [h, m] = v.split(':').map(Number); const t = parseYmd(f.d); t.setHours(h, m, 0, 0);
     await patchDay(f.d, { wakeAt: t.getTime(), wakeFix: true });
-    toast(`起きた時刻を${v}にした。`);
+    toast(`起床時刻：${v}`);
   } else {
     // 寝た時刻：その日の夜（0〜6時は次の日の深夜、起きた時刻より前の朝は次の日の朝）
     const t = sleepSlot(f.d, v); const day = getDay(f.d); const bt = day.bedtime;
@@ -474,20 +474,20 @@ A.timeFixSave = async () => {
     if (bt && bt.recorded && bt.eventId && bt.eventId !== 'unknown' && S.mcp) {
       try { await updateEvent(bt.eventId, { startTime: isoLocal(new Date(t)), endTime: isoLocal(new Date(t + 15 * 6e4)) }); loadEvents(f.d, true); } catch (e) { toast(calWriteErr(e)); }
     }
-    toast(`寝た時刻を${v}にした。`);
+    toast(`就寝時刻：${v}`);
   }
   render();
 };
 A.entrySave = id => {
   const d = today(); const day = getDay(d); const g = k => S.drafts[k];
   const entries = (day.entries || []).map(e => e.id !== id ? e : clean({ ...e, text: String(g('ee-text') || '').trim(), mood: Number(g('ee-mood')) || undefined, body: Number(g('ee-body')) || undefined, nap: g('ee-nap') ? true : undefined, editedAt: Date.now() }));
-  S.editEntry = null; patchDay(d, { entries }); toast('記録を直した。');
+  S.editEntry = null; patchDay(d, { entries }); toast('記録を編集');
 };
 A.entryDelete = (id, el) => { if (leaveThen(el, '.fl-en, .fr-k', () => A.entryDelete(id))) return;
   const d = today(); const day = getDay(d); const e = (day.entries || []).find(x => x.id === id); if (!e) return;
   patchDay(d, { entries: day.entries.filter(x => x.id !== id) }); S.openEntry = null;
   S.undo = () => { const cur = getDay(d); patchDay(d, { entries: [...(cur.entries || []), { ...e, id: uid() }].sort((a, b) => a.t - b.t) }); };
-  toast('記録を消した。', true);
+  toast('記録を削除', true);
 };
 A.reloadEvents = () => loadEvents(S.view === 'today' ? today() : today(), true);
 A.evMenu = key => { S.evMenu = S.evMenu === key ? null : key; render(); };
@@ -500,13 +500,13 @@ async function writeEvLog(key, val) {
 A.evEnd = async key => {
   const x = findTodayEv(key); if (!x) return; S.evMenu = null; const now = Date.now();
   await writeEvLog(key, { id: x.id, cal: x.cal, title: x.title, start: x.start, end: x.plannedEnd || x.end, endedAt: now, at: now });
-  toast(`「${x.title}」を${hm(now)}に終わったことにした。`);
+  toast(`「${x.title}」：${hm(now)}に終了`);
   if (x.cal === 'app' && S.mcp) { try { await updateEvent(x.id, { startTime: isoLocal(new Date(x.start)), endTime: isoLocal(new Date(now)) }); afterCalWrite(); } catch (e) { toast(calWriteErr(e)); } }
 };
 A.evCancel = async key => {
   const x = findTodayEv(key); if (!x) return; S.evMenu = null; const now = Date.now();
   await writeEvLog(key, { id: x.id, cal: x.cal, title: x.title, start: x.start, end: x.plannedEnd || x.end, canceled: true, at: now });
-  toast(`「${x.title}」をキャンセルにした。`);
+  toast(`「${x.title}」：キャンセル`);
   if (x.cal === 'app' && S.mcp && x.start > now) { try { await deleteEvent(x.id); afterCalWrite(); } catch (e) { toast(calWriteErr(e)); } }
 };
 A.evRestore = async key => {
@@ -520,7 +520,7 @@ A.evRestore = async key => {
       afterCalWrite();
     } catch (e) { toast(calWriteErr(e)); }
   }
-  toast('もとに戻した。');
+  toast('取り消し完了');
 };
 
 A.reSuggest = () => { const d = today(); const mode = getDay(d).mode; if (mode) modeSuggestion(d, mode, true); };
@@ -577,7 +577,7 @@ A.promiseTap = id => {
   if (next === 'min' && !S.night) { const f = S.ykFlash = { id, d, at: Date.now() }; setTimeout(() => { if (S.ykFlash === f) { S.ykFlash = null; render(); } }, YK_FLASH_MS + 50); }
   patchDay(d, { promises: { ...(day.promises || {}), [id]: next, [id + 'At']: at } });
   const all = promiseList().every(p => (p.id === id ? next : promiseLv(day, p.id)));
-  if (next && all && !promiseList().every(p => promiseLv(day, p.id))) toast('今日の約束、ぜんぶ守れた。');
+  if (next && all && !promiseList().every(p => promiseLv(day, p.id))) toast('今日の約束、全達成');
 };
 function startMorning(d, adhoc) {
   const y = addDays(d, -1); const now = new Date(Date.now() + 15 * 6e4);
@@ -586,4 +586,4 @@ function startMorning(d, adhoc) {
   render(); loadEvents(d);
 }
 A.todayPlan = () => startMorning(today(), true);
-function finishMorning() { const d = today(); const n = S.night; if (!getDay(d).morningPlan) patchDay(d, { morningPlan: { done: true, at: Date.now(), count: (n && n.plan.length) || 0 } }); S.night = null; render(); loadEvents(d, true); toast('今日の予定に入れた。'); }
+function finishMorning() { const d = today(); const n = S.night; if (!getDay(d).morningPlan) patchDay(d, { morningPlan: { done: true, at: Date.now(), count: (n && n.plan.length) || 0 } }); S.night = null; render(); loadEvents(d, true); toast('今日の予定に追加'); }

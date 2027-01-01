@@ -39,12 +39,12 @@ function reviewSection() {
   const stat = (n, unit, l) => `<div class="stat"><div><b>${n}</b><small>${unit}</small></div><span>${l}</span></div>`;
   let h = `<section class="rev"><div class="revhead"><h2>ふりかえり</h2>
     <div class="row"><div class="seg" role="group" aria-label="期間"><button data-act="revKind" data-arg="week" aria-pressed="${r.kind === 'week'}">週</button><button data-act="revKind" data-arg="month" aria-pressed="${r.kind === 'month'}">月</button></div><span class="spacer"></span><button class="btn sm" data-act="revMove" data-arg="-1" aria-label="前の期間">${lu('chevron-left', 20)}</button><span class="revlabel">${label}</span><button class="btn sm" data-act="revMove" data-arg="1" aria-label="次の期間">${lu('chevron-right', 20)}</button></div></div>`;
-  h += `<div class="stats">${stat(wroteN, ` / ${past.length}日`, '書いた日')}${stat(nightN, '日', '夜モード')}${stat(taskN, '個', '終えたタスク')}${pl.length && prDays.length ? stat(prN, ` / ${prDays.length * pl.length}`, '守った約束') : ''}</div>`;
+  h += `<div class="stats">${stat(wroteN, ` / ${past.length}日`, '記録した日')}${stat(nightN, '日', '夜モード')}${stat(taskN, '個', '完了タスク')}${pl.length && prDays.length ? stat(prN, ` / ${prDays.length * pl.length}`, '達成した約束') : ''}</div>`;
   h += colorCal(days);
   h += promiseChart(days) + moodChart(days) + sleepChart(days) + gameChart(days);
   const rv = S.reviews[reviewKey()];
-  if (claudeReady()) h += `<div class="chart"><div class="ct"><span>Claudeの気づき</span></div>${S.busy.rev ? '<div class="thinking" style="margin:8px 0">記録を読んでいる</div>' : rv && rv.text ? `<div class="insight" style="margin-top:8px">${esc(rv.text)}</div>` : '<div class="faint" style="font-size:13px;margin-top:4px">この期間の記録から、傾向を3つ拾ってもらえる。</div>'}
-    ${claudeReady() ? `<div class="row" style="margin:8px 0 8px"><button class="btn sm" data-act="revInsight" ${S.busy.rev ? 'disabled' : ''}>${rv && rv.text ? '作り直す' : '気づきを出してもらう'}</button></div>` : '<div class="faint" style="font-size:12px;margin:8px 0">Claudeが使えるときに出せる。</div>'}</div>`;
+  if (claudeReady()) h += `<div class="chart"><div class="ct"><span>Claudeの気づき</span></div>${S.busy.rev ? '<div class="thinking" style="margin:8px 0">読み込み中</div>' : rv && rv.text ? `<div class="insight" style="margin-top:8px">${esc(rv.text)}</div>` : ''}
+    ${claudeReady() ? `<div class="row" style="margin:8px 0 8px"><button class="btn sm" data-act="revInsight" ${S.busy.rev ? 'disabled' : ''}>${rv && rv.text ? '作り直す' : '気づきを出してもらう'}</button></div>` : ''}</div>`;
   return h + '</section>';
 }
 function colorCal(days) {
@@ -60,7 +60,7 @@ function colorCal(days) {
     cells.push(`<div class="c ${d === t ? 'today' : ''}" style="background:${c};${d > t ? 'opacity:.35' : ''}" data-tip="${esc(tip)}">${isNebula(d) ? '<span class="neb"></span>' : ''}<span style="position:relative">${Number(d.slice(8))}</span></div>`);
   }
   return `<div class="chart"><div class="ct"><span>気分の色</span><span class="ramp">低 ${[1, 2, 3, 4, 5].map(i => `<i style="background:${MOOD_C[i]}"></i>`).join('')} 高</span></div><div class="cal7">${heads.map(w => `<div class="h">${w}</div>`).join('')}${cells.join('')}</div>
-    <div class="faint" style="font-size:11px;margin:8px 0 4px" hidden>光の輪は不調・休養の日（星雲）。マスをタップすると中身が出る。</div></div>`;
+    <div class="faint" style="font-size:11px;margin:8px 0 4px" hidden>光の輪は不調・休養の日（星雲）</div></div>`;
 }
 function chartFrame(title, legend, svg, note = '') { return `<div class="chart"><div class="ct"><span>${title}${note ? info(note) : ''}</span><span class="lg">${legend}</span></div>${svg}</div>`; }
 const chartW = () => (window.innerWidth < 560 ? 360 : 600);
@@ -86,7 +86,7 @@ function promiseChart(days) {
   const hits = days.map((d, i) => { const p = pts[i]; const tip = p ? `${dayLabel(d)}\n守れた ${p.k}/${pl.length}（${p.v}%）${p.full ? `・うちふつう ${p.full}` : ''}${d === t ? '\n今日はまだ途中' : ''}` : `${dayLabel(d)}\n${d > t ? 'まだ先の日' : '約束を始める前'}`; return `<rect x="${x(i) - (W - L - R) / Math.max(1, n - 1) / 2}" y="${T}" width="${(W - L - R) / Math.max(1, n - 1)}" height="${H - T - B}" fill="transparent" data-tip="${esc(tip)}"/>`; }).join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="約束を守れた割合の推移">${g}${marks}<g transform="translate(0 ${H - 6})">${xLabels(days, W, L, R)}</g>${hits}</svg>`;
   const rate = all ? Math.round(sumK / all * 100) : 0;
-  const note = all ? `この期間は ${rate}%（${sumK}/${all}）。半分でも守れたうち。点線は目安の9割。下が続くなら、約束を小さくする合図。` : '約束をチェックすると線になる。';
+  const note = all ? `この期間は ${rate}%（${sumK}/${all}）。半分でも守れたうち。点線は目安の9割。下が続くなら、約束を小さくする合図。` : 'チェックなし';
   return chartFrame('約束を守れた割合', `<span><i style="--c:var(--gold)"></i>${all ? `この期間 ${rate}%` : '守れた割合'}</span>`, svg, note);
 }
 function moodChart(days) {
@@ -106,7 +106,7 @@ function moodChart(days) {
   }
   const hits = days.map((d, i) => `<rect x="${x(i) - (W - L - R) / Math.max(1, n - 1) / 2}" y="${T}" width="${(W - L - R) / Math.max(1, n - 1)}" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dayLabel(d)}\n気分 ${moodOf(d) ?? '—'} · 体調 ${bodyOf(d) ?? '—'}`)}"/>`).join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="気分と体調の推移">${g}${marks}<g transform="translate(0 ${H - 6})">${xLabels(days, W, L, R)}</g>${hits}</svg>`;
-  return chartFrame('気分と体調', `<span><i style="--c:var(--mood)"></i>気分</span><span><i style="--c:var(--body)"></i>体調</span>`, svg, any ? '1〜5。締めのスコア（締めていない日は日中の平均）。' : 'スコアをつけると線になる。');
+  return chartFrame('気分と体調', `<span><i style="--c:var(--mood)"></i>気分</span><span><i style="--c:var(--body)"></i>体調</span>`, svg, any ? '1〜5。締めのスコア（締めなしの日は日中の平均）' : 'スコアなし');
 }
 function sleepChart(days) {
   const W = chartW(), H = 200, L = 40, R = 30, T = 10, B = 24; const n = days.length;
@@ -115,16 +115,17 @@ function sleepChart(days) {
   let lo = 120, hi = 1320; if (vals.length) { lo = Math.min(lo, Math.floor((Math.min(...vals) - 30) / 120) * 120); hi = Math.max(hi, Math.ceil((Math.max(...vals) + 30) / 120) * 120); }
   const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)); const y = v => T + (v - lo) / (hi - lo) * (H - T - B);
   const stp = hi - lo > 720 ? 240 : 120; let g = ''; for (let v = lo; v <= hi; v += stp) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 3}" text-anchor="end">${clockFromMin(v)}</text>`;
-  const goal = y(1200), goal2 = y(1320);
-  g += `<rect x="${L}" y="${goal}" width="${W - L - R}" height="${goal2 - goal}" fill="rgba(184,167,255,.07)"/><text x="${W - R + 4}" y="${(goal + goal2) / 2 + 3}" style="fill:var(--fg-3)">目標</text>`;
+  // 寝る時刻（設定）の点線（2026-12-30 に就寝の目安をやめたので、目標の帯は出さない）
+  const bm = (() => { const [h, m] = String(bedSetting()).split(':').map(Number); return ((h < 6 ? 24 : 0) + h - 6) * 60 + m; })();
+  if (bm >= lo && bm <= hi) g += `<line x1="${L}" x2="${W - R}" y1="${y(bm)}" y2="${y(bm)}" stroke="rgba(184,167,255,.5)" stroke-dasharray="4 4"/><text x="${W - R + 4}" y="${y(bm) + 3}" style="fill:var(--fg-3)">寝る</text>`;
   let marks = '';
   pts.forEach((p, i) => {
     if (p.w != null) marks += `<circle cx="${x(i)}" cy="${y(p.w)}" r="4" fill="var(--body)" stroke="var(--panel)" stroke-width="2"/>`;
     if (p.s != null) marks += `<circle cx="${x(i)}" cy="${y(p.s)}" r="4" fill="var(--mood)" stroke="var(--panel)" stroke-width="2"/>`;
   });
-  const hits = pts.map((p, i) => `<rect x="${x(i) - (W - L - R) / Math.max(1, n - 1) / 2}" y="${T}" width="${(W - L - R) / Math.max(1, n - 1)}" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dayLabel(p.d)}\n起きた ${p.w != null ? clockFromMin(p.w) : '—'} · 寝た ${p.s != null ? clockFromMin(p.s) : '—'}`)}"/>`).join('');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="起きた時刻と寝た時刻">${g}${marks}<g transform="translate(0 ${H - 6})">${xLabels(days, W, L, R)}</g>${hits}</svg>`;
-  return chartFrame('起きた・寝た時刻', `<span><i class="dot" style="--c:var(--body)"></i>起きた</span><span><i class="dot" style="--c:var(--mood)"></i>寝た</span>`, svg, vals.length ? '薄い帯は就寝目標（2〜4時）。' : 'まだ記録がない。体調を選んだ時刻と夜モードを終えた時刻が入る。');
+  const hits = pts.map((p, i) => `<rect x="${x(i) - (W - L - R) / Math.max(1, n - 1) / 2}" y="${T}" width="${(W - L - R) / Math.max(1, n - 1)}" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dayLabel(p.d)}\n起床 ${p.w != null ? clockFromMin(p.w) : '—'} · 就寝 ${p.s != null ? clockFromMin(p.s) : '—'}`)}"/>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="起床時刻と就寝時刻">${g}${marks}<g transform="translate(0 ${H - 6})">${xLabels(days, W, L, R)}</g>${hits}</svg>`;
+  return chartFrame('起床・就寝時刻', `<span><i class="dot" style="--c:var(--body)"></i>起床</span><span><i class="dot" style="--c:var(--mood)"></i>就寝</span>`, svg, vals.length ? '点線は寝る時刻（設定）' : '体調を選んだ時刻と夜モードを終えた時刻が入る');
 }
 /* ゲームの名前と時間 */
 const GAME_NAMES = { 'valorant-win64-shipping': 'Valorant', 'valorant': 'Valorant' };
@@ -212,7 +213,7 @@ function skyPick(h) {
   const sk = S.sky;
   if (h.up) { sk.level = sk.level === 'day' ? 'month' : 'universe'; sk.year = Number(sk.month.slice(0, 4)); sk.sel = null; if (sk.level === 'universe') ensureOlder(`${sk.year}-01-01`); }
   else if (h.month) { sk.month = h.month; sk.year = Number(h.month.slice(0, 4)); sk.level = 'month'; sk.sel = null; ensureOlder(h.month + '-01'); }
-  else if (h.goal) sk.sel = { id: 'g' + h.goal.id, when: '今月の目標の星座', label: `${h.goal.title}\n${h.goal.done ? '達成して星座が完成した' : `灯った星 ${h.goal.lit} / ${h.goal.total}`}` };
+  else if (h.goal) sk.sel = { id: 'g' + h.goal.id, when: '今月の目標の星座', label: `${h.goal.title}\n${h.goal.done ? '達成・星座完成' : `灯った星 ${h.goal.lit} / ${h.goal.total}`}` };
   else if (h.star) sk.sel = { id: h.star.id, when: `${dayLabel(h.day)} ${hm(h.star.t)}`, label: h.star.label };
   else if (h.day) { sk.level = 'day'; sk.day = h.day; sk.month = monthKey(h.day); sk.year = Number(h.day.slice(0, 4)); sk.sel = null; ensureOlder(h.day); }
   else { if (!sk.sel) return; sk.sel = null; }
@@ -295,7 +296,7 @@ function drawSky() {
   if (sk.level === 'day') {
     if (isNebula(sk.day)) nebula(ctx, w / 2, h / 2, Math.min(w, h) * 0.45, sk.day);
     const pts = drawConstellation(ctx, sk.day, w / 2, h / 2, Math.min(w, h) * 0.85, { hits, boost: boostFor(sk.day) });
-    if (!pts.length) { ctx.fillStyle = 'rgba(168,173,202,.8)'; ctx.font = '14px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center'; ctx.fillText('この日はまだ星がない', w / 2, h / 2); }
+    if (!pts.length) { ctx.fillStyle = 'rgba(168,173,202,.8)'; ctx.font = '14px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'center'; ctx.fillText('星なし', w / 2, h / 2); }
   } else if (sk.level === 'month') {
     const mk = sk.month, n = daysInMonth(mk), cx = w / 2, cy = h / 2, R = Math.min(w / 2, h / 0.62 / 2) * 0.92;
     const D = rng('dust' + mk);
@@ -391,7 +392,7 @@ async function ensureOlder(from) {
     try {
       const snap = await S.db.collection(col).where('date', '>=', from).where('date', '<', to).get();
       snap.docs.forEach(doc => { const v = doc.data(); if (v) S[key][doc.id] = v; });
-    } catch (e) { S.oldFrom = to; toast('古い記録を読めなかった。もう一度開くと読めることがある。'); }
+    } catch (e) { S.oldFrom = to; toast('古い記録の読み込み失敗（開き直しで再試行）'); }
   }
   render();
 }

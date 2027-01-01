@@ -39,13 +39,13 @@ function taskHTML(t) {
       ${t.status === 'open' ? `<span class="grip" aria-hidden="true" title="ドラッグで並べかえ"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>` : ''}<button class="iconbtn chev ${open ? 'open' : ''}" data-act="taskOpen" data-arg="${t.id}" aria-expanded="${open}" aria-label="${open ? '閉じる' : '開く'}">${ICON.chev}</button></div>
     ${steps.length ? `<div class="bar" aria-hidden="true"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div>` : ''}
     ${open ? `<ul class="steps${fxc('open' + t.id, 'fx')}">${steps.map(s => `<li class="${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' + fxc('step' + s.id) : ''}" style="width:18px;height:18px" data-act="stepToggle" data-arg="${t.id}:${s.id}" aria-label="ステップを完了">${s.done ? CHECK : ''}</button><span>${esc(s.title)}</span><span class="spacer"></span><button class="btn ghost sm" data-act="stepDel" data-arg="${t.id}:${s.id}" aria-label="ステップを消す">${lu('x', 14)}</button></li>`).join('')}
-      <li><input class="field grow" id="step-${t.id}" data-draft placeholder="ステップを足す（Enterで追加）" value="${esc(draft('step-' + t.id))}" data-enter="stepAdd" data-arg="${t.id}"><button class="btn sm" data-act="stepAdd" data-arg="${t.id}">追加</button></li></ul>
+      <li><input class="field grow" id="step-${t.id}" data-draft placeholder="ステップを追加" value="${esc(draft('step-' + t.id))}" data-enter="stepAdd" data-arg="${t.id}"><button class="btn sm" data-act="stepAdd" data-arg="${t.id}">追加</button></li></ul>
       <div class="row" style="margin-top:8px;padding-left:32px">
         ${weightSeg(t.weight, 'taskWeight', t.id)}
         <input class="field" type="date" id="tdl-${t.id}" value="${t.deadline || ''}" data-onchg="taskDeadline" data-arg="${t.id}" aria-label="締切">
         <select class="field" id="tgoal-${t.id}" data-onchg="taskGoal" data-arg="${t.id}" aria-label="目標">${goalOpts(t.goalId)}</select>
         <span class="spacer"></span>
-        ${t.status === 'held' ? `<button class="btn sm" data-act="taskRestore" data-arg="${t.id}">保留箱から戻す</button>` : t.status === 'open' ? `<button class="btn ghost sm" data-act="taskHold" data-arg="${t.id}">保留箱へ</button>` : ''}
+        ${t.status === 'held' ? `<button class="btn sm" data-act="taskRestore" data-arg="${t.id}">保留箱から復帰</button>` : t.status === 'open' ? `<button class="btn ghost sm" data-act="taskHold" data-arg="${t.id}">保留箱へ</button>` : ''}
         <button class="btn ghost sm" data-act="taskDelete" data-arg="${t.id}">消す</button>
       </div>` : ''}
   </li>`;
@@ -72,14 +72,14 @@ function tasksView(opts = {}) {
   const done = all.filter(t => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 20);
   let h = opts.side ? `<div class="t2-h"><h2>タスク</h2><span class="faint">やること ${open.length} 件${held.length ? `・保留箱 ${held.length} 件` : ''}</span><button class="link" data-act="go" data-arg="tasks">タスクの画面へ</button></div>`
     : headerHTML('タスク', `<span>やること ${num('todo', open.length)} 件</span>${held.length ? `<span>保留箱 ${held.length} 件</span>` : ''}`) + goalsSection();
-  h += `<h2 class="sec"><span>${opts.side ? 'やること' : 'タスク'}</span>${manual ? `<button class="r link" data-act="taskAutoOrder">締切順に戻す</button>` : easy ? `<span class="r faint">${MODES[mode].label}の日は軽い順</span>` : open.length > 1 ? `<span class="r faint">⠿ をつまむと並べかえ</span>` : ''}</h2>`;
+  h += `<h2 class="sec"><span>${opts.side ? 'やること' : 'タスク'}</span>${manual ? `<button class="r link" data-act="taskAutoOrder">締切順</button>` : easy ? `<span class="r faint">${MODES[mode].label}の日は軽い順</span>` : open.length > 1 ? `<span class="r faint">⠿ をつまむと並べかえ</span>` : ''}</h2>`;
   if (f) h += `<div class="filterbar"><span>△ ${esc(S.goals[f].title)} のタスクだけ表示中</span><button class="link" data-act="taskFilter" data-arg="">すべて表示</button></div>`;
   // 書き込むまでは1行だけ。書き始める（または欄に触れる）と、重さ・締切・目標が出る
   const tOpen = S.taskAddOpen || !!String(draft('task-title')).trim() || !!draft('task-w') || !!draft('task-dl') || !!draft('task-goal');
-  h += `<div class="taskadd ${tOpen ? 'open' : ''}"><div class="line"><span class="plus" aria-hidden="true">${lu('plus', 16)}</span><input class="field grow" id="task-title" data-draft placeholder="タスクを足す" value="${esc(draft('task-title'))}" data-enter="taskAdd" aria-label="タスク名"><button class="btn primary sm add" data-act="taskAdd">追加</button></div>
+  h += `<div class="taskadd ${tOpen ? 'open' : ''}"><div class="line"><span class="plus" aria-hidden="true">${lu('plus', 16)}</span><input class="field grow" id="task-title" data-draft placeholder="タスクを追加" value="${esc(draft('task-title'))}" data-enter="taskAdd" aria-label="タスク名"><button class="btn primary sm add" data-act="taskAdd">追加</button></div>
     <div class="more">${weightSeg(draft('task-w'), 'newWeight')}<input class="field" type="date" id="task-dl" data-draft value="${esc(draft('task-dl'))}" aria-label="締切" title="締切"><select class="field" id="task-goal" data-draft aria-label="目標">${goalOpts(draft('task-goal'))}</select></div>
   </div>`;
-  h += open.length ? `<ul class="tasks">${open.map(taskHTML).join('')}</ul>` : `<div class="empty">${f ? 'この目標のタスクはまだない' : 'やることはない'}</div>`;
+  h += open.length ? `<ul class="tasks">${open.map(taskHTML).join('')}</ul>` : `<div class="empty">${f ? 'この目標のタスクなし' : 'やることなし'}</div>`;
   h += `<details class="fold" ${S.foldHeld ? 'open' : ''} data-fold="foldHeld"><summary>保留箱（${held.length}）</summary>${held.length ? `<ul class="tasks" style="margin-top:8px">${held.map(taskHTML).join('')}</ul>` : '<div class="faint" style="margin-top:8px;font-size:13px">保留箱は空</div>'}</details>`;
   h += `<details class="fold" ${S.foldDone ? 'open' : ''} data-fold="foldDone"><summary>終わったタスク（最近${done.length}件）</summary>${done.length ? `<ul class="tasks" style="margin-top:8px">${done.map(taskHTML).join('')}</ul>` : ''}</details>`;
   return h;
@@ -95,37 +95,37 @@ function goalsSection() {
     const open = S.goalAddOpen === scope;
     const plus = canAdd ? `<button class="gplus" data-act="goalAddOpen" data-arg="${scope}" aria-expanded="${open}" aria-label="${ph}">${open ? lu('x', 16) : lu('plus', 16)}</button>` : '';
     const input = canAdd && open ? `<div class="row gadd"><input class="field grow" id="goal-${scope}" data-draft placeholder="${ph}" value="${esc(draft('goal-' + scope))}" data-enter="goalAdd" data-arg="${scope}" aria-label="${ph}"><button class="btn ghost sm" data-act="goalAdd" data-arg="${scope}">置く</button></div>` : '';
-    return `<div class="gblock"><div class="gk"><span>${label}</span><span class="row" style="gap:8px">${extra}${plus}</span></div>${list.map(goalRow).join('') || (open ? '' : '<div class="faint gempty">まだない</div>')}${input}</div>`;
+    return `<div class="gblock"><div class="gk"><span>${label}</span><span class="row" style="gap:8px">${extra}${plus}</span></div>${list.map(goalRow).join('') || (open ? '' : '<div class="faint gempty">なし</div>')}${input}</div>`;
   };
   // 自分との約束（編集のとき）：名前・半分地点を直す・消す・足す（3つまで）と、まだの約束のお知らせ
   const prEditor = p => `<div class="habit-ed" role="group" aria-label="${p ? '約束を直す' : '約束を足す'}">
       <label class="hb-l">名前<input class="field" id="pr-title" maxlength="20" placeholder="例：外に出る" value="${esc(p ? p.title : '')}" data-enter="promiseSave" data-arg="${p ? esc(p.id) : ''}"></label>
-      <label class="hb-l">半分<input class="field" id="pr-min" maxlength="20" placeholder="しんどい日はここまで（例：すこし）" value="${esc(p ? p.min : '')}" data-enter="promiseSave" data-arg="${p ? esc(p.id) : ''}"></label>
+      <label class="hb-l">半分<input class="field" id="pr-min" maxlength="20" placeholder="最低ライン（例：すこし）" value="${esc(p ? p.min : '')}" data-enter="promiseSave" data-arg="${p ? esc(p.id) : ''}"></label>
       <div class="row hb-btns">${p ? `<button class="link danger" data-act="promiseDel" data-arg="${esc(p.id)}">この約束を消す</button>` : ''}<span class="spacer"></span><button class="btn ghost sm" data-act="promiseEdit" data-arg="">やめる</button><button class="btn primary sm" data-act="promiseSave" data-arg="${p ? esc(p.id) : ''}">${p ? '保存' : '足す'}</button></div></div>`;
   const pl = promiseList();
   let promise = pl.map((p, i) => {
     if (S.promiseEdit === p.id) return prEditor(p);
     const lv = promiseLv(day, p.id);
     return `<div class="goal habit yk-row ${lv || ''}"><button class="check gold yk-ck ${lv ? 'on' : ''}" data-act="promiseTap" data-arg="${esc(p.id)}" aria-pressed="${!!lv}" aria-label="${esc(p.title)}：${promiseLvText(lv)}（タップで変える）">${promiseDot(lv)}</button><div class="title">${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint">（${esc(p.min)}）</span><span class="hb-n">今月 ${prDays(p.id)} 日</span></div><button class="link hb-edit" data-act="promiseEdit" data-arg="${esc(p.id)}" aria-label="${esc(p.title)}を直す">直す</button></div>`;
-  }).join('') || (S.promiseEdit === 'new' ? '' : '<div class="faint gempty">まだない</div>');
+  }).join('') || (S.promiseEdit === 'new' ? '' : '<div class="faint gempty">なし</div>');
   if (S.promiseEdit === 'new') promise += prEditor(null);
   const pon = S.settings.promiseNotify !== false;
-  const notify = `<div class="row yk-notify"><span>まだの約束を知らせる</span><span class="spacer"></span><input class="field" type="time" id="pr-at" value="${esc(S.settings.promiseAt || '18:00')}" data-onchg="promiseAtSet" aria-label="知らせる時刻" ${pon ? '' : 'disabled'}><button class="btn ghost sm" data-act="promiseNotify" aria-pressed="${pon}">${pon ? 'オン' : 'オフ'}</button></div>`;
+  const notify = `<div class="row yk-notify"><span>未達成の約束の通知</span><span class="spacer"></span><input class="field" type="time" id="pr-at" value="${esc(S.settings.promiseAt || '18:00')}" data-onchg="promiseAtSet" aria-label="知らせる時刻" ${pon ? '' : 'disabled'}><button class="btn ghost sm" data-act="promiseNotify" aria-pressed="${pon}">${pon ? 'オン' : 'オフ'}</button></div>`;
   const past = Object.values(S.goals).filter(g => !(g.scope === 'month' && g.period === mk) && !(g.scope === 'week' && g.period === wk)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 30);
   if (!S.goalEdit) {
     // ふだんは眺めるだけのコンパクト表示。操作は「編集」ひとつ
-    const line = list => list.length ? list.map(g => `<span class="gc-g ${g.status === 'done' ? 'done' : ''}"><i aria-hidden="true">${lu('sparkle', 12, { fill: g.status === 'done' })}</i>${esc(g.title)}</span>`).join('') : '<span class="faint">まだない</span>';
-    const prs = !pl.length ? '<span class="faint">まだない</span>' : pl.map(p => { const lv = promiseLv(day, p.id); return `<span class="gc-g ${lv ? 'done' : ''}">${promiseDot(lv)}${esc(promiseName(p, lv))}</span>`; }).join('');
+    const line = list => list.length ? list.map(g => `<span class="gc-g ${g.status === 'done' ? 'done' : ''}"><i aria-hidden="true">${lu('sparkle', 12, { fill: g.status === 'done' })}</i>${esc(g.title)}</span>`).join('') : '<span class="faint">なし</span>';
+    const prs = !pl.length ? '<span class="faint">なし</span>' : pl.map(p => { const lv = promiseLv(day, p.id); return `<span class="gc-g ${lv ? 'done' : ''}">${promiseDot(lv)}${esc(promiseName(p, lv))}</span>`; }).join('');
     return `<section class="card goals compact" aria-label="目標"><div class="gc-head"><span class="goals-title">目標</span><button class="gedit" data-act="goalEdit">編集</button></div>
       <div class="gc-row"><span class="gc-k">${Number(mk.slice(5))}月</span><div class="gc-v">${line(month)}</div></div>
       <div class="gc-row"><span class="gc-k">今週</span><div class="gc-v">${line(week)}</div></div>
       <div class="gc-row"><span class="gc-k">約束</span><div class="gc-v">${prs}</div></div></section>`;
   }
-  return `<section class="card goals" aria-label="目標"><div class="gc-head"><span class="goals-title">目標</span><button class="gedit on" data-act="goalEdit">閉じる</button></div><div class="goals-sub" style="margin-bottom:4px">こなすものではなく、心に置いておく言葉</div>
+  return `<section class="card goals" aria-label="目標"><div class="gc-head"><span class="goals-title">目標</span><button class="gedit on" data-act="goalEdit">閉じる</button></div>
     ${block(`${Number(mk.slice(5))}月の目標`, month, 'month', month.length < 3, '今月、大事にしたいこと（3つまで）', month.length ? `${month.length}/3` : '')}
     ${block('今週の目標', week, 'week', true, '今週、大事にしたいこと')}
     <div class="gblock"><div class="gk"><span>自分との約束</span><span class="row" style="gap:8px">${pl.length ? `<span class="faint">${pl.length}/${PROMISE_MAX}</span>` : ''}${pl.length < PROMISE_MAX && !S.promiseEdit ? '<button class="gplus" data-act="promiseEdit" data-arg="new" aria-label="約束を足す">＋</button>' : ''}</span></div>${promise}${notify}</div>
-    ${past.length ? `<details class="fold"><summary>前の目標（${past.length}）</summary>${past.map(g => `<div class="goal ${g.status === 'done' ? 'done' : ''}"><span class="pill">${g.scope === 'month' ? g.period.replace('-', '年') + '月' : shortLabel(g.period) + '〜の週'}</span><div class="title">${esc(g.title)}</div>${g.status === 'done' ? '<span class="pill gold">叶った</span>' : ''}</div>`).join('')}</details>` : ''}
+    ${past.length ? `<details class="fold"><summary>前の目標（${past.length}）</summary>${past.map(g => `<div class="goal ${g.status === 'done' ? 'done' : ''}"><span class="pill">${g.scope === 'month' ? g.period.replace('-', '年') + '月' : shortLabel(g.period) + '〜の週'}</span><div class="title">${esc(g.title)}</div>${g.status === 'done' ? '<span class="pill gold">達成</span>' : ''}</div>`).join('')}</details>` : ''}
   </section>`;
 }
 function goalRow(g) {
@@ -136,7 +136,7 @@ function goalRow(g) {
   return `<div class="goal concept ${done ? 'done' : ''}"><span class="gmark" aria-hidden="true">${lu('sparkle', 14, { fill: done })}</span>
     <div class="title">${esc(g.title)}${tl ? `<div>${tl}</div>` : ''}</div>
     <button class="gmore" data-act="goalMenu" data-arg="${g.id}" aria-expanded="${menu}" aria-label="この目標のメニュー">${lu('ellipsis', 16)}</button></div>
-    ${menu ? `<div class="gmenu"><button class="link" data-act="goalToggle" data-arg="${g.id}">${done ? '達成を取り消す' : '叶ったことにする'}</button>${linked.length ? '' : `<button class="link" data-act="taskFilter" data-arg="${g.id}">タスクとつなげる</button>`}<button class="link danger" data-act="goalDelete" data-arg="${g.id}">消す</button></div>` : ''}`;
+    ${menu ? `<div class="gmenu"><button class="link" data-act="goalToggle" data-arg="${g.id}">${done ? '達成の取り消し' : '達成にする'}</button>${linked.length ? '' : `<button class="link" data-act="taskFilter" data-arg="${g.id}">タスクと連携</button>`}<button class="link danger" data-act="goalDelete" data-arg="${g.id}">消す</button></div>` : ''}`;
 }
 /* ── タイマー（ポモドーロ。タスクの画面の右上から開く。全画面。端末ごとに覚え、閉じても・開き直しても進み続ける）
    ・作業 → 休憩 → 作業 …。4回目の作業のあとは長い休憩（15分）
@@ -219,7 +219,7 @@ function timerHTML() {
   if (st === 'idle') stateTx = `作業 ${tmMin(TM.work)}`;
   else if (st === 'run') stateTx = `${name} · ${hm(TM.endAt)} まで`;
   else if (st === 'pause') stateTx = `${name} · 一時停止中`;
-  else if (!brk) { digits = tmFmt(TM.spent); stateTx = TM.early ? `予定 ${tmMin(TM.dur)}` : '作業した'; if (!TM.early) center = `<span class="tm-ok${fxc('tmdone', 'in')}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 12.5l4 4 8-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`; }
+  else if (!brk) { digits = tmFmt(TM.spent); stateTx = TM.early ? `予定 ${tmMin(TM.dur)}` : '作業完了'; if (!TM.early) center = `<span class="tm-ok${fxc('tmdone', 'in')}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 12.5l4 4 8-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`; }
   else { digits = tmFmt(TM.work); stateTx = '次の作業'; center = `<span class="tm-ok brk" aria-hidden="true">${TMI.coffee}</span>`; }
   const ring = `<div class="tm-ring ${st}${brk ? ' brk' : ''}${st === 'done' && TM.early ? ' early' : ''}"><svg viewBox="0 0 300 300" aria-hidden="true"><circle class="tm-track" cx="150" cy="150" r="${TM_R}"/><circle class="tm-arc" id="tm-arc" cx="150" cy="150" r="${TM_R}" stroke-dasharray="${TM_C.toFixed(2)}" stroke-dashoffset="${(TM_C * (1 - frac)).toFixed(2)}" transform="rotate(-90 150 150)"/></svg>
     <div class="tm-center">${center}<div class="tm-digits mono${fxc('tmadd', 'bump')}" id="tm-digits" role="timer" aria-live="off">${digits}</div><div class="tm-state" id="tm-state">${stateTx}</div></div></div>`;
@@ -228,18 +228,18 @@ function timerHTML() {
     top = `<input class="field tm-purpose" id="tm-purpose" data-draft maxlength="60" placeholder="この時間の目的" value="${esc(purpose)}" data-enter="timerStart" autocomplete="off" aria-label="この時間の目的（書くと始められる）">`;
     bottom = `<div class="tm-presets" role="group" aria-label="ペースをえらぶ">${Object.entries(TM_PRESETS).map(([k, p]) => `<button data-act="timerPreset" data-arg="${k}" aria-pressed="${TM.preset === k}" data-tip="作業${p.work}分・休憩${p.brk}分">${p.name}<small>${p.work}/${p.brk}</small></button>`).join('')}</div>
       <div class="tm-adj" role="group" aria-label="作業の時間">${tmBtn('timerAdj', '−5', '作業を5分へらす', 'sm', -300, TM.work <= 300 ? 'disabled' : '')}${tmBtn('timerAdj', '＋5', '作業を5分ふやす', 'sm', 300, TM.work >= 3 * 3600 ? 'disabled' : '')}</div>
-      <div class="tm-row">${tmBtn('timerStart', TMI.play, '始める', 'big primary', '', `id="tm-start" aria-disabled="${!ok}"`)}</div><div class="tm-need" id="tm-need" ${ok ? 'hidden' : ''}>目的を書くと始められる</div>`;
+      <div class="tm-row">${tmBtn('timerStart', TMI.play, '始める', 'big primary', '', `id="tm-start" aria-disabled="${!ok}"`)}</div><div class="tm-need" id="tm-need" ${ok ? 'hidden' : ''}>目的を入力</div>`;
   } else {
     top = `<div class="tm-what"><span class="tm-aim">${TMI.aim}</span>${esc(TM.purpose)}</div>${tmCycleHTML()}`;
     if (st === 'done' && !brk) {
       const b = tmNextBrk();
       bottom = `<button class="btn primary tm-go" data-act="timerBreak">${TMI.coffee}${tmMin(b)}休憩</button>
-        <div class="tm-row2"><button class="btn ghost" data-act="timerWork">もう1回作業</button><button class="btn ghost" data-act="timerReset">終わる</button></div>${TM.logged ? '<div class="tm-need">今日の流れに残した</div>' : ''}`;
+        <div class="tm-row2"><button class="btn ghost" data-act="timerWork">もう1回作業</button><button class="btn ghost" data-act="timerReset">終了</button></div>${TM.logged ? '<div class="tm-need">今日の流れに記録</div>' : ''}`;
     } else if (st === 'done') {
       bottom = `<button class="btn primary tm-go" data-act="timerWork">${lu('play', 18, { sw: 1 })}作業 ${tmMin(TM.work)}</button>
-        <div class="tm-row2"><button class="btn ghost" data-act="timerReset">終わる</button></div>`;
-    } else if (!brk) bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を残す）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋5', '5分のばす', '', 300)}</div>`;
-    else bottom = `<div class="tm-row">${tmBtn('timerSkip', TMI.skip, '休憩を切り上げる')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}<span class="tm-ic-gap" aria-hidden="true"></span></div>`;
+        <div class="tm-row2"><button class="btn ghost" data-act="timerReset">終了</button></div>`;
+    } else if (!brk) bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を残す）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋5', '5分延長', '', 300)}</div>`;
+    else bottom = `<div class="tm-row">${tmBtn('timerSkip', TMI.skip, '休憩を終了')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}<span class="tm-ic-gap" aria-hidden="true"></span></div>`;
   }
   return `<div class="overlay tm${brk && st !== 'idle' ? ' brk' : ''}" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${tmBtn('timerClose', TMI.back, '戻る', 'flat')}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
     <div class="tm-body"><div class="tm-head">${top}</div>${ring}<div class="tm-foot">${bottom}</div></div></div>`;
@@ -331,13 +331,13 @@ A.taskAdd = () => {
   const t = clean({ id, title, weight: S.drafts['task-w'] || undefined, deadline: S.drafts['task-dl'] || undefined, goalId: S.drafts['task-goal'] || undefined, status: 'open', steps: [], createdAt: Date.now() });
   S.drafts['task-title'] = ''; S.drafts['task-w'] = ''; S.drafts['task-dl'] = ''; S.drafts['task-goal'] = ''; S.taskAddOpen = false; S.tasks[id] = t; fx('new' + id); render(); putDoc('tasks/' + id, t);
 };
-A.taskAutoOrder = () => { const ids = Object.values(S.tasks).filter(t => t.order != null).map(t => t.id); for (const id of ids) { const t = { ...S.tasks[id] }; delete t.order; S.tasks[id] = t; putDoc('tasks/' + id, t); } render(); toast('締切順に戻した。'); };
+A.taskAutoOrder = () => { const ids = Object.values(S.tasks).filter(t => t.order != null).map(t => t.id); for (const id of ids) { const t = { ...S.tasks[id] }; delete t.order; S.tasks[id] = t; putDoc('tasks/' + id, t); } render(); toast('締切順に並べ替え'); };
 A.taskOpen = id => { S.openTask = S.openTask === id ? null : id; if (S.openTask) fx('open' + id); render(); };
-A.taskDone = id => { const t = S.tasks[id]; if (!t) return; fx('task' + id); patchTask(id, { status: 'done', doneAt: Date.now() }); toast('終わった。青い星がひとつ増えた。'); };
+A.taskDone = id => { const t = S.tasks[id]; if (!t) return; fx('task' + id); patchTask(id, { status: 'done', doneAt: Date.now() }); toast('完了。青い星 +1'); };
 A.taskUndo = id => patchTask(id, { status: 'open', doneAt: null });
 A.taskHold = id => patchTask(id, { status: 'held', heldAt: Date.now() });
 A.taskRestore = id => patchTask(id, { status: 'open', plannedDate: null, heldAt: null });
-A.taskDelete = (id, el) => { if (leaveThen(el, 'li.task', () => A.taskDelete(id))) return; const t = S.tasks[id]; if (!t) return; delete S.tasks[id]; S.openTask = null; render(); delDoc('tasks/' + id); S.undo = () => { S.tasks[id] = t; render(); putDoc('tasks/' + id, t); }; toast('タスクを消した。', true); };
+A.taskDelete = (id, el) => { if (leaveThen(el, 'li.task', () => A.taskDelete(id))) return; const t = S.tasks[id]; if (!t) return; delete S.tasks[id]; S.openTask = null; render(); delDoc('tasks/' + id); S.undo = () => { S.tasks[id] = t; render(); putDoc('tasks/' + id, t); }; toast('タスクを削除', true); };
 A.taskWeight = arg => { const [id, w] = arg.split(':'); const t = S.tasks[id]; if (!t) return; patchTask(id, { weight: t.weight === w ? null : w }); };
 A.newWeight = w => { S.drafts['task-w'] = S.drafts['task-w'] === w ? '' : w; render(); };
 A.taskDeadline = (v, el) => patchTask(el.dataset.arg, { deadline: v || null });
@@ -354,11 +354,11 @@ A.promiseEdit = id => { S.promiseEdit = id || null; render(); if (id) setTimeout
 A.promiseSave = id => {
   const v = k => String(($('#' + k) || {}).value || '').trim();
   const title = v('pr-title'), min = v('pr-min');
-  if (!title) { toast('名前を入れてね。'); return; }
+  if (!title) { toast('名前が未入力'); return; }
   const list = promiseList().map(p => ({ ...p }));
   if (id) { const p = list.find(x => x.id === id); if (!p) return; Object.assign(p, { title, full: title, min: min || title }); }
   else { if (list.length >= PROMISE_MAX) return; list.push({ id: 'p' + Date.now().toString(36), title, full: title, min: min || title }); }
-  S.promiseEdit = null; patchSettings({ promises: list }); toast(id ? '約束を直した。' : '約束を足した。');
+  S.promiseEdit = null; patchSettings({ promises: list }); toast(id ? '約束を編集' : '約束を追加');
 };
 A.promiseDel = id => {
   const before = promiseList().map(p => ({ ...p })); const p = before.find(x => x.id === id); if (!p) return;
@@ -371,11 +371,11 @@ A.goalMenu = id => { S.goalMenu = S.goalMenu === id ? null : id; render(); };
 A.goalAdd = scope => {
   const k = scope === 'month' ? 'goal-month' : 'goal-week'; const title = (S.drafts[k] || '').trim(); if (!title) return;
   const d = today(); const period = scope === 'month' ? monthKey(d) : weekStart(d);
-  if (scope === 'month' && activeGoals('month', period).length >= 3) { toast('今月の目標は3つまで。'); return; }
+  if (scope === 'month' && activeGoals('month', period).length >= 3) { toast('今月の目標は3つまで'); return; }
   const id = uid(); const g = { id, title, scope, period, status: 'active', createdAt: Date.now() }; S.drafts[k] = ''; S.goalAddOpen = null; S.goals[id] = g; render(); putDoc('goals/' + id, g);
 };
-A.goalToggle = id => { const g = S.goals[id]; if (!g) return; S.goalMenu = null; const done = g.status !== 'done'; patchGoal(id, { status: done ? 'done' : 'active', doneAt: done ? Date.now() : null }); if (done) toast('目標を達成。星座がひとつ完成した。'); };
-A.goalDelete = id => { const g = S.goals[id]; if (!g) return; S.goalMenu = null; delete S.goals[id]; render(); delDoc('goals/' + id); S.undo = () => { S.goals[id] = g; render(); putDoc('goals/' + id, g); }; toast('目標を消した。', true); };
+A.goalToggle = id => { const g = S.goals[id]; if (!g) return; S.goalMenu = null; const done = g.status !== 'done'; patchGoal(id, { status: done ? 'done' : 'active', doneAt: done ? Date.now() : null }); if (done) toast('目標達成。星座が1つ完成'); };
+A.goalDelete = id => { const g = S.goals[id]; if (!g) return; S.goalMenu = null; delete S.goals[id]; render(); delDoc('goals/' + id); S.undo = () => { S.goals[id] = g; render(); putDoc('goals/' + id, g); }; toast('目標を削除', true); };
 // 並べかえた順を order に書く（前後の間の数を入れる。間がなくなったら全部を振り直す）
 function taskReorder(ids, moved) {
   const T = id => S.tasks[id], has = ids.every(i => T(i) && T(i).order != null);

@@ -108,20 +108,20 @@ function subscribe(path, key, toMap, opts = {}) {
 }
 // 最初の読み込みに失敗したとき：空の状態で始めると「毎回体調を聞かれる・記録が消える・就寝目安が増える」が起きるので、止めて知らせる
 function loadErr(key, err) {
-  if (err && err.code === 'revoked') { S.fatal = 'ログインが切れた。開き直してほしい。'; render(); return; }
-  if (S.loaded[key]) { toast('記録の一部を読めなかった。開き直すと戻ることがある。'); render(); return; }
+  if (err && err.code === 'revoked') { S.fatal = 'ログイン切れ（要開き直し）'; render(); return; }
+  if (S.loaded[key]) { toast('記録の一部の読み込み失敗（開き直しで戻る場合あり）'); render(); return; }
   S.loadFailed = true; S.ready = false;
-  S.fatal = '記録を読み込めなかった。今の記録は消えていない（読み込めるまで何も書き込まない）。少し待ってもう一度読み込んでほしい。';
+  S.fatal = '記録の読み込み失敗（今の記録は無事。読み込めるまで書き込み停止）';
   console.error('Daylog load failed', key, err); render();
 }
 async function boot() {
   render();
-  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogを読み込めなかった。開き直してほしい。'; render(); return; }
+  if (!window.claude || typeof window.claude.use !== 'function') { S.fatal = 'Daylogの読み込み失敗（要開き直し）'; render(); return; }
   const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
   S.user = user;
-  if (!db) { S.fatal = '記録の保存先につながらなかった。開き直してほしい。'; render(); return; }
+  if (!db) { S.fatal = '保存先に接続できず（要開き直し）'; render(); return; }
   S.owner = user ? await user.isOwner().catch(() => false) : false;
-  if (!S.owner) { S.fatal = 'Daylogは持ち主だけが使える個人用のページ。'; render(); return; }
+  if (!S.owner) { S.fatal = 'Daylogは持ち主専用'; render(); return; }
   S.db = db;
   window.claude.use('mcp').then(m => { S.mcp = m; if (S.ready) { loadEvents(today()); syncPC(); } render(); });
   db.doc('settings/main').onSnapshot(snap => { const v = snap.exists ? snap.data() : null; S.settings = { ...DEFAULTS, ...(v || {}), cals: { ...DEFAULTS.cals, ...((v && v.cals) || {}) } }; markLoaded('settings'); }, err => loadErr('settings', err));

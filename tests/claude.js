@@ -83,7 +83,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('前の晩の表示も変わる', (await p.evaluate(() => document.querySelector('li.fl-sleep .fr-s').innerText)).includes('01:55'));
   // 6) 通知の設定：claude.ai版ではアプリ版でオンにする案内
   await p.click('[data-act="toggleSettings"]'); await p.waitForTimeout(500);
-  ok('通知の案内が出る', (await text()).includes('ホーム画面のDaylog（アプリ版）でオンにする'));
+  ok('通知の案内が出る（やり方は i に）', (await text()).includes('アプリ版でオン可能') && await p.evaluate(() => [...document.querySelectorAll('.info')].some(e => (e.dataset.tip || '').includes('ホーム画面のDaylog（アプリ版）でオンにする'))));
   // 7) Supabaseへ送ったのは決まった形だけ
   const badQ = queries.filter(q => !/^select api_daylog\.call\((\$d[a-z0-9]+\$)[\s\S]*\1::jsonb\) as r$/.test(q));
   ok('Supabaseへは api_daylog.call の形だけ', badQ.length === 0, `${queries.length}回中 ${badQ.length}回`);
