@@ -421,6 +421,7 @@ function composerToolsHTML() {
   return `<button class="toggle" data-act="toggleNap" aria-pressed="${c.nap}">${lu('bed', 14)}昼寝</button>${pick('mood', '気分', 'var(--mood)')}${pick('body', '体調', 'var(--body)')}`;
 }
 A.setMode = async m => {
+  haptic();
   const d = today(); const day = getDay(d); const patch = { mode: m, modeAt: Date.now() };
   if (!day.wakeAt && !day.mode) patch.wakeAt = Date.now();
   await patchDay(d, patch);
@@ -585,7 +586,7 @@ A.promiseTap = id => {
   if (!id) return; const d = S.night ? S.night.date : today(); const day = getDay(d);
   const cur = promiseLv(day, id); const next = cur === null ? 'min' : cur === 'min' ? 'full' : null;
   const at = next ? (cur ? promiseAt(day, id) || Date.now() : Date.now()) : null;
-  if (next) fx('pr' + id);
+  if (next) { fx('pr' + id); haptic(); }
   if (next === 'min' && !S.night) { const f = S.ykFlash = { id, d, at: Date.now() }; setTimeout(() => { if (S.ykFlash === f) { S.ykFlash = null; render(); } }, YK_FLASH_MS + 50); }
   patchDay(d, { promises: { ...(day.promises || {}), [id]: next, [id + 'At']: at } });
   const all = promiseList().every(p => (p.id === id ? next : promiseLv(day, p.id)));

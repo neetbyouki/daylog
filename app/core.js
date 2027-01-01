@@ -349,6 +349,8 @@ const reduceMQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced
 const wideMQ = typeof matchMedia === 'function' ? matchMedia('(min-width: 1280px)') : null;
 const todayWide = () => S.view === 'today' && !!(wideMQ && wideMQ.matches);
 const motionCalm = () => { try { if (localStorage.getItem(MOTION_KEY) === 'calm') return true; } catch (_) {} return !!(reduceMQ && reduceMQ.matches); };
+// 軽い振動（Android の Chrome など。iPhone の Safari は出せない）。画面の動きが「控えめ」のときは出さない
+const haptic = (ms = 8) => { try { if (!motionCalm() && navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
 const applyMotion = () => { document.documentElement.dataset.motion = motionCalm() ? 'calm' : 'full'; };
 applyMotion(); if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', applyMotion);
 let vtKind = null;

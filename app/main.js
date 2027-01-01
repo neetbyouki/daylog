@@ -37,6 +37,8 @@ document.addEventListener('change', e => {
   const el = e.target; if (el.id && el.hasAttribute('data-draft')) S.drafts[el.id] = el.value;
   const f = el.dataset.onchg && A[el.dataset.onchg]; if (f) f(el.value, el, e);
 });
+// iPhone の Safari は、どこかで touchstart を聞いていないと押した瞬間の :active が出ない（押した反応のため。何もしない）
+document.addEventListener('touchstart', () => {}, { passive: true });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
   const el = e.target;

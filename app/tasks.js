@@ -334,7 +334,7 @@ A.taskAdd = () => {
 };
 A.taskAutoOrder = () => { const ids = Object.values(S.tasks).filter(t => t.order != null).map(t => t.id); for (const id of ids) { const t = { ...S.tasks[id] }; delete t.order; S.tasks[id] = t; putDoc('tasks/' + id, t); } render(); toast('締切順に並べ替え'); };
 A.taskOpen = id => { S.openTask = S.openTask === id ? null : id; if (S.openTask) fx('open' + id); render(); };
-A.taskDone = id => { const t = S.tasks[id]; if (!t) return; fx('task' + id); patchTask(id, { status: 'done', doneAt: Date.now() }); toast('完了。青い星 +1'); };
+A.taskDone = id => { const t = S.tasks[id]; if (!t) return; fx('task' + id); haptic(12); patchTask(id, { status: 'done', doneAt: Date.now() }); toast('完了。青い星 +1'); };
 A.taskUndo = id => patchTask(id, { status: 'open', doneAt: null });
 A.taskHold = id => patchTask(id, { status: 'held', heldAt: Date.now() });
 A.taskRestore = id => patchTask(id, { status: 'open', plannedDate: null, heldAt: null });
@@ -344,7 +344,7 @@ A.newWeight = w => { S.drafts['task-w'] = S.drafts['task-w'] === w ? '' : w; ren
 A.taskDeadline = (v, el) => patchTask(el.dataset.arg, { deadline: v || null });
 A.taskGoal = (v, el) => patchTask(el.dataset.arg, { goalId: v || null });
 A.stepAdd = id => { const k = 'step-' + id; const title = (S.drafts[k] || '').trim(); if (!title) return; S.drafts[k] = ''; const t = S.tasks[id]; patchTask(id, { steps: [...(t.steps || []), { id: uid(), title, done: false }] }); };
-A.stepToggle = arg => { const [tid, sid] = arg.split(':'); const t = S.tasks[tid]; fx('step' + sid); patchTask(tid, { steps: (t.steps || []).map(s => s.id === sid ? { ...s, done: !s.done, doneAt: !s.done ? Date.now() : null } : s) }); };
+A.stepToggle = arg => { const [tid, sid] = arg.split(':'); const t = S.tasks[tid]; fx('step' + sid); haptic(); patchTask(tid, { steps: (t.steps || []).map(s => s.id === sid ? { ...s, done: !s.done, doneAt: !s.done ? Date.now() : null } : s) }); };
 A.stepDel = arg => { const [tid, sid] = arg.split(':'); const t = S.tasks[tid]; patchTask(tid, { steps: (t.steps || []).filter(s => s.id !== sid) }); };
 // 目標
 A.taskFilter = id => { S.taskFilter = id && S.taskFilter !== id ? id : null; if (S.taskFilter) S.drafts['task-goal'] = S.taskFilter; render(); };

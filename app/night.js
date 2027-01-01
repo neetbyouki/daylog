@@ -141,7 +141,7 @@ A.valoOpen = () => { S.sheet = { kind: 'valo' }; render(); };
 A.valoToggle = id => {
   if (!id) return; const d = today(); const g = valoGate(d);
   const ids = g.ids.includes(id) ? g.ids.filter(x => x !== id) : [...g.ids, id].slice(0, 20);
-  patchDay(d, { valoGate: { ids, at: Date.now() } }); // PC へは、サーバーの pc_config が判定して渡す
+  haptic(); patchDay(d, { valoGate: { ids, at: Date.now() } }); // PC へは、サーバーの pc_config が判定して渡す
 };
 A.sheetGoGoals = () => { S.sheet = null; A.go('tasks'); };
 A.okaeriSave = () => { const text = (S.drafts['okaeri-text'] || '').trim(); if (text) { const d = today(); const day = getDay(d); patchDay(d, { entries: [...(day.entries || []), { id: uid(), t: Date.now(), text }] }); } S.drafts['okaeri-text'] = ''; S.sheet = null; render(); };
@@ -161,7 +161,7 @@ function startNight(d) {
 }
 A.nightClose = () => { if (S.night && S.night.morning) { S.night = null; render(); return; } saveNightPartial(); S.night = null; render(); };
 A.nightBack = () => { const n = S.night; n.step = Math.max(0, n.step - 1); render(); };
-A.nightScore = arg => { const [k, v] = arg.split(':'); S.night[k] = S.night[k] === Number(v) ? 0 : Number(v); render(); };
+A.nightScore = arg => { haptic(); const [k, v] = arg.split(':'); S.night[k] = S.night[k] === Number(v) ? 0 : Number(v); render(); };
 function saveNightPartial() {
   const n = S.night; if (!n) return; const day = getDay(n.date);
   const text = (S.drafts['night-text'] != null ? S.drafts['night-text'] : n.text || '').trim(); n.text = text;

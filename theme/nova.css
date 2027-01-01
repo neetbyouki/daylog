@@ -66,21 +66,21 @@ body::after{content:"";position:fixed;z-index:0;pointer-events:none;top:-210px;r
 .top h1{font-family:var(--f-disp);font-weight:500;font-size:30px;letter-spacing:-.01em;line-height:1.2;font-variant-numeric:tabular-nums}
 .top .sub{color:var(--fg-2);margin-top:8px;gap:8px}
 .icon-btn{border:1px solid var(--glass-line);background:rgba(255,255,255,.05);color:var(--fg-2)}
-.icon-btn:hover{color:var(--fg);border-color:rgba(255,255,255,.16)}
+@media (hover:hover){.icon-btn:hover{color:var(--fg);border-color:rgba(255,255,255,.16)}}
 .icon-btn[aria-pressed="true"]{color:#fff;background:var(--acc);border-color:var(--acc)}
 .night-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--glass-line);background:rgba(255,255,255,.05);color:var(--fg);font-weight:500}
 .night-btn .lu{color:var(--acc-text)}
-.night-btn:hover{border-color:rgba(142,197,255,.4)}
+@media (hover:hover){.night-btn:hover{border-color:rgba(142,197,255,.4)}}
 h2.sec{font-size:13px;font-weight:500;letter-spacing:0;color:var(--fg-2);margin:32px 0 8px;min-height:32px}
 h2.sec .r{gap:4px}
 .iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border-radius:8px;color:var(--fg-3)}
-.iconbtn:hover{color:var(--fg);background:var(--panel-2)}
+@media (hover:hover){.iconbtn:hover{color:var(--fg);background:var(--panel-2)}}
 .iconbtn.sm{width:24px;height:24px}
 
 /* 調子：ひとつながりのピル。選んだものだけ、その調子の色 */
 .modes{gap:4px;padding:4px;margin-top:16px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
 .mode{border:0;background:transparent;border-radius:999px;padding:8px 4px;font-size:14px;color:var(--fg-2);transition:background .2s,color .2s}
-.mode:hover{color:var(--fg)}
+@media (hover:hover){.mode:hover{color:var(--fg)}}
 .mode[aria-pressed="true"]{color:#06080c;background:var(--c);font-weight:500}
 
 /* 自分との約束：調子の下に1行。守れた分だけ金 */
@@ -92,7 +92,7 @@ h2.sec .r{gap:4px}
 .card:not(.goals):not(.clcard){background:var(--panel);border:1px solid var(--line);padding:16px}
 .card + .card{margin-top:8px}
 .btn{border-radius:999px;border:1px solid var(--line-2);background:var(--panel-2);padding:8px 16px}
-.btn:hover{border-color:#3a3e47}
+@media (hover:hover){.btn:hover{border-color:#3a3e47}}
 .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500;box-shadow:none}
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.sm{padding:4px 12px}
@@ -111,7 +111,7 @@ h2.sec .r{gap:4px}
 .ad-bar{width:8px;height:8px;border-radius:50%}
 
 /* 書く欄：浮いたガラスのピル */
-.composer .in{border-radius:28px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);padding:8px 8px 8px 16px;box-shadow:0 8px 32px -8px rgba(0,0,0,.95)}
+.composer .in{border-radius:24px;background:var(--glass);border:1px solid var(--glass-line);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);padding:8px 8px 8px 16px;box-shadow:0 8px 32px -8px rgba(0,0,0,.95)}
 .composer .btn.primary{padding:8px 16px}
 .toggle{display:inline-flex;align-items:center;gap:4px;border-radius:999px}
 .toggle[aria-pressed="true"]{border-color:var(--acc);color:var(--acc-text);background:var(--acc-soft)}
