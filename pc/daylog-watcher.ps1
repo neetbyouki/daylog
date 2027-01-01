@@ -77,7 +77,7 @@ function Show-Toast([string]$title, [string]$body) {
   } catch {}
 }
 
-$Version = '2.3'
+$Version = '2.4'
 function Write-Event([string]$msg) {
   try { Add-Content -Path (Join-Path $Base 'events.log') -Value ("{0}`t{1}" -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $msg) -Encoding UTF8 } catch {}
 }
@@ -214,7 +214,7 @@ function Sync-Cloud($cfg) {
     $local = @{}
     try { $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { $local[$p.Name] = $p.Value } } catch {}
     $changed = $false
-    foreach ($k in @('autoOpenBoot', 'gameExes', 'bedtime', 'bedtimeDate', 'notify', 'quiet', 'shutdown')) {
+    foreach ($k in @('autoOpenBoot', 'gameExes', 'bedtime', 'bedtimeDate', 'notify', 'quiet', 'shutdown', 'valo')) {
       $prop = $remote.PSObject.Properties[$k]
       if ($prop) { $v = $prop.Value; if ((J $local[$k]) -ne (J $v)) { $local[$k] = $v; $changed = $true } }
     }
@@ -223,6 +223,7 @@ function Sync-Cloud($cfg) {
     if ($changed) { ($local | ConvertTo-Json -Depth 5) | Set-Content -Path $ConfigPath -Encoding UTF8 }
   }
   Send-SdPending $cfg
+  Send-ValoPending $cfg
 }
 $lastCloud = (Get-Date).AddMinutes(-10)
 # 1日1回、新しいDaylogの全データを backup フォルダに日付つきで置く
@@ -234,6 +235,42 @@ function Save-Backup($cfg) {
   if (Test-Path $file) { return }
   $data = Invoke-Daylog $cfg 'pc_backup' @{ p_token = [string]$cfg.deviceToken }
   if ($data) { ($data | ConvertTo-Json -Depth 30) | Set-Content -Path $file -Encoding UTF8; Write-Event ('backup saved ' + (Split-Path $file -Leaf)) }
+}
+
+# ── VALO の解禁（v2.4・2027-01-02）
+# ・解禁かどうかはサーバーが決める（pc_config の valo：今日の必須タスクがぜんぶ完了なら open）。起動を見つけたら、その場でもう一度聞く
+# ・ロック中（必須タスク未設定もロック扱い）に起動したら、起動ごとに1回だけ警告して、Daylog の記録（days.valo.hits）に残す。強制終了はしない
+# ・サーバーに聞けず、手元の valo も今日の分でなければ何もしない（判定できないときは警告しない）。配信中（quiet）は警告を出さず、記録だけ
+$script:ValoRun = $false
+$script:ValoPend = @()
+function Get-ValoExe($cfg, $games) { foreach ($n in @($cfg.gameExes)) { if ($n -and $games[[string]$n]) { return [string]$n } }; return $null }
+function Invoke-ValoGate($cfg, [datetime]$now, $games) {
+  $exe = Get-ValoExe $cfg $games
+  if (-not $exe) { $script:ValoRun = $false; return }
+  if ($script:ValoRun) { return }
+  $script:ValoRun = $true
+  $d = Get-LogicalDate $now
+  $v = $null
+  try { $r = Invoke-Daylog $cfg 'pc_config' @{ p_token = [string]$cfg.deviceToken }; if ($r) { $v = $r.valo } } catch { Write-Event ('valo check failed: ' + $_.Exception.Message) }
+  if (-not $v -and $cfg.valo -and [string]$cfg.valo.date -eq $d) { $v = $cfg.valo }
+  if (-not $v -or [string]$v.date -ne $d) { Write-Event 'valo unknown'; return }
+  if ([string]$v.state -eq 'open') { Write-Event 'valo open'; return }
+  $need = [int]$v.need; $done = [int]$v.done
+  $msg = if ($need -gt 0) { 'VALO ロック中（必須タスク {0}/{1}）' -f $done, $need } else { 'VALO ロック中（今日の必須タスク未設定）' }
+  if (-not (Test-Quiet $cfg)) { Show-Toast 'Daylog' $msg }
+  Write-Event ('valo locked launch ' + $exe)
+  $hit = @{ at = [DateTimeOffset]::new($now).ToUnixTimeMilliseconds(); exe = $exe; state = [string]$v.state; need = $need; done = $done }
+  try { Invoke-Daylog $cfg 'pc_valo' @{ p_token = [string]$cfg.deviceToken; p_date = $d; p_data = $hit } | Out-Null }
+  catch { Write-Event ('valo send failed: ' + $_.Exception.Message); $script:ValoPend += ,@{ d = $d; data = $hit } }
+}
+function Send-ValoPending($cfg) { # 送れなかった記録は、次の同期でもう一度（見張り役を起動し直すと消える）
+  if (-not $script:ValoPend.Count) { return }
+  $old = Get-LogicalDate ((Get-Date).AddDays(-1)); $left = @()
+  foreach ($it in $script:ValoPend) {
+    if ([string]$it.d -lt $old) { continue }
+    try { Invoke-Daylog $cfg 'pc_valo' @{ p_token = [string]$cfg.deviceToken; p_date = [string]$it.d; p_data = $it.data } | Out-Null } catch { $left += ,$it }
+  }
+  $script:ValoPend = $left
 }
 
 # ── PCの自動シャットダウン（v2.2・2026-12-06）
@@ -495,6 +532,9 @@ while ($true) {
 
   # PCの自動シャットダウン（決めた時刻・OBS・延長を見て、10分前と1分前に知らせてから終わらせる）
   try { Invoke-AutoShutdown $cfg $now } catch { Write-Event ('sd failed: ' + $_.Exception.Message) }
+
+  # VALO の解禁：ロック中に起動したら警告して記録（起動ごとに1回）
+  try { Invoke-ValoGate $cfg $now $games } catch { Write-Event ('valo failed: ' + $_.Exception.Message) }
 
   # 40日より古い記録を消す（1日1回）
   if (($now - $lastPrune).TotalHours -ge 24) {

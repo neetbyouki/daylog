@@ -34,7 +34,7 @@ function taskHTML(t) {
   return `<li class="task ${t.status === 'done' ? 'done' : ''}${fl.cls}${fxc('new' + t.id, 'new')}${fxc('drop' + t.id, 'dropped')}"${t.status === 'open' ? ` data-sort="${t.id}"` : ''}>
     <div class="head"><button class="check ${t.status === 'done' ? 'on' + fxc('task' + t.id) : ''}" data-act="${t.status === 'done' ? 'taskUndo' : 'taskDone'}" data-arg="${t.id}" aria-label="完了にする">${t.status === 'done' ? CHECK : ''}</button>
       <div class="title" data-act="taskOpen" data-arg="${t.id}" style="cursor:pointer">${esc(t.title)}
-        <div class="chips">${fl.icons}${weightMark(t.weight)}${deadlinePill(t)}${goal ? `<span class="pill gold">${lu('sparkle', 12)}${esc(goal.title)}</span>` : ''}${t.plannedDate && t.status === 'open' && !(t.plannedDate < today()) ? `<span class="pill" title="${shortLabel(t.plannedDate)}にやる予定">▸ ${shortLabel(t.plannedDate)}</span>` : ''}${steps.length ? `<span class="pill">${done}/${steps.length}</span>` : ''}</div>
+        <div class="chips">${valoReq(t.id) ? `<span class="pill vg-tag" title="VALOの条件">${ICON.pad}VALO</span>` : ''}${fl.icons}${weightMark(t.weight)}${deadlinePill(t)}${goal ? `<span class="pill gold">${lu('sparkle', 12)}${esc(goal.title)}</span>` : ''}${t.plannedDate && t.status === 'open' && !(t.plannedDate < today()) ? `<span class="pill" title="${shortLabel(t.plannedDate)}にやる予定">▸ ${shortLabel(t.plannedDate)}</span>` : ''}${steps.length ? `<span class="pill">${done}/${steps.length}</span>` : ''}</div>
       </div>
       ${t.status === 'open' ? `<span class="grip" aria-hidden="true" title="ドラッグで並べかえ"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span>` : ''}<button class="iconbtn chev ${open ? 'open' : ''}" data-act="taskOpen" data-arg="${t.id}" aria-expanded="${open}" aria-label="${open ? '閉じる' : '開く'}">${ICON.chev}</button></div>
     ${steps.length ? `<div class="bar" aria-hidden="true"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div>` : ''}
@@ -45,6 +45,7 @@ function taskHTML(t) {
         <input class="field" type="date" id="tdl-${t.id}" value="${t.deadline || ''}" data-onchg="taskDeadline" data-arg="${t.id}" aria-label="締切">
         <select class="field" id="tgoal-${t.id}" data-onchg="taskGoal" data-arg="${t.id}" aria-label="目標">${goalOpts(t.goalId)}</select>
         <span class="spacer"></span>
+        ${t.status !== 'held' ? `<button class="btn sm vg-btn" data-act="valoToggle" data-arg="${t.id}" aria-pressed="${valoReq(t.id)}">${ICON.pad}VALOの条件</button>` : ''}
         ${t.status === 'held' ? `<button class="btn sm" data-act="taskRestore" data-arg="${t.id}">保留箱から復帰</button>` : t.status === 'open' ? `<button class="btn ghost sm" data-act="taskHold" data-arg="${t.id}">保留箱へ</button>` : ''}
         <button class="btn ghost sm" data-act="taskDelete" data-arg="${t.id}">消す</button>
       </div>` : ''}

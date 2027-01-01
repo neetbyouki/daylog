@@ -65,6 +65,7 @@ function todayView() {
   h += alldayHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
+  h += valoChipHTML(d);
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
   // PCで広く開いたとき：右にタスクを並べる（今日の流れを見ながら、タスクを足す・終える）
@@ -84,6 +85,16 @@ function promiseBarHTML(d) {
     const tip = fl && fl.id === p.id && lv === 'min' ? `<span class="yk-tip" aria-hidden="true" style="animation-delay:-${Date.now() - fl.at}ms">${esc(p.min)}でOK</span>` : '';
     return `<button class="yk-b ${lv || ''}${fxc('pr' + p.id)}" data-act="promiseTap" data-arg="${esc(p.id)}" title="${esc(p.title + hint)}" aria-label="${esc(PROMISE_NUM[i] + ' ' + p.title + hint)}：${promiseLvText(lv)}。タップ1回で半分、2回でふつう">${promiseDot(lv)}<span class="yk-t">${esc(p.title)}</span>${tip}</button>`;
   }).join('')}</section>`;
+}
+// VALO の解禁：約束の下に小さく1つ。押すと条件（今日の必須タスク）を選ぶシート
+function valoChipHTML(d) {
+  const g = valoGate(d);
+  const label = `VALO ${VALO_TX[g.state]}${g.need ? ` ${g.done}/${g.need}` : ''}`;
+  return `<div class="vg-row"><button class="vg-chip ${g.state}" data-act="valoOpen" aria-label="${esc(label)}（押すと条件を選ぶ）">${ICON.pad}<span>VALO</span>${lu(g.state === 'open' ? 'lock-open' : 'lock', 13)}<b>${g.need ? `${g.done}/${g.need}` : VALO_TX.unset}</b></button>${g.hits.length ? `<span class="vg-hits" data-tip="ロック中の起動 ${g.hits.length}回">${lu('alert-triangle', 12)}${g.hits.length}</span>` : ''}</div>`;
+}
+// PC の見張り役の記録：ロック中に VALO を起動した時刻
+function vgLineHTML(h) {
+  return `<span class="vg-line"><span class="ic-lead">${ICON.pad}</span><span>VALO 起動（ロック中）<span class="faint">${h.need ? `（必須タスク ${h.done || 0}/${h.need}）` : '（必須タスク未設定）'}</span></span></span>`;
 }
 // 終日の予定（Googleカレンダー）：日付のすぐ下に1行。色の線＋名前で、時刻の流れとは分けて置く
 const calOfKey = k => CFG.CALS.find(c => c.key === k) || { name: '', color: 'var(--fg-3)' };
@@ -123,6 +134,7 @@ function entryBody(e, ro) {
 // 今日の流れの1行：記録か、守れた約束（約束は押した時刻に「◐ ② 外に出る（すこし）」）
 function itemBody(e, ro) {
   if (e.sd) return sdLineHTML(e.s);
+  if (e.vg) return vgLineHTML(e.h);
   if (!e.pr) return entryBody(e, ro);
   const p = e.p; return `<span class="yk-line ${p.lv}">${promiseDot(p.lv)}<span>${esc(p.n)} ${esc(p.title)}${p.lv === 'min' ? `<span class="faint">（${esc(p.min)}）</span>` : ''}</span></span>`;
 }
@@ -183,7 +195,7 @@ function timelineHTML(d, o = {}) {
   // （重なっていたら、今進んでいる予定を優先。なければ後から始まった予定の中）
   const kids = new Map(); const loose = [];
   const sdRec = getDay(d).shutdown;
-  const items = [...(getDay(d).entries || []), ...promisesKept(d).filter(p => p.at).map(p => ({ pr: true, id: 'pr' + p.id, t: p.at, p })), ...(sdRec && sdRec.at ? [{ sd: true, id: 'sd' + d, t: sdRec.at, s: sdRec }] : [])];
+  const items = [...(getDay(d).entries || []), ...promisesKept(d).filter(p => p.at).map(p => ({ pr: true, id: 'pr' + p.id, t: p.at, p })), ...(sdRec && sdRec.at ? [{ sd: true, id: 'sd' + d, t: sdRec.at, s: sdRec }] : []), ...valoGate(d).hits.map(h => ({ vg: true, id: 'vg' + h.at, t: h.at, h }))];
   for (const e of items) {
     let host = null;
     for (const x of timed) {
@@ -220,7 +232,7 @@ function timelineHTML(d, o = {}) {
     let out = ''; let placed = !withNow;
     for (const e of list) {
       if (!placed && e.t > now) { out += nowFr(); placed = true; }
-      out += `<div class="fr fr-k${e.pr || e.sd ? ' fr-yk' : ''}${fxc('ent' + e.id, 'new')}" data-ts="${e.t}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, ro)}</div></div>`;
+      out += `<div class="fr fr-k${e.pr || e.sd || e.vg ? ' fr-yk' : ''}${fxc('ent' + e.id, 'new')}" data-ts="${e.t}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, ro)}</div></div>`;
     }
     if (!placed) out += nowFr();
     return out;
@@ -252,7 +264,7 @@ function timelineHTML(d, o = {}) {
     } else if (r.kind === 'now') {
       lis.push(`<li class="fl fl-now" data-ts="${now}"><time>${hm(now)}</time><div class="c2"><span>いま</span></div></li>`);
     } else if (r.kind === 'en') {
-      lis.push(`<li class="fl ${r.e.pr || r.e.sd ? 'fl-yk' : 'fl-en'}${fxc('ent' + r.e.id, 'new')}" data-ts="${r.e.t}"><time>${hm(r.e.t)}</time><div class="c2">${itemBody(r.e, ro)}</div></li>`);
+      lis.push(`<li class="fl ${r.e.pr || r.e.sd || r.e.vg ? 'fl-yk' : 'fl-en'}${fxc('ent' + r.e.id, 'new')}" data-ts="${r.e.t}"><time>${hm(r.e.t)}</time><div class="c2">${itemBody(r.e, ro)}</div></li>`);
     } else if (r.kind === 'bed') {
       const x = r.x; const key = x.cal + '|' + x.id; const done = !/目安|寝る時刻/.test(x.title);
       lis.push(`<li class="fl fl-bed${done ? ' done' : ''}" data-ts="${x.start}"><time>${hm(x.start)}</time><div class="c2"><span class="fl-lb bl-t" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}>${lu('moon', 14)}${done ? '就寝' : '寝る時刻'}</span>${ro ? '' : S.timeFix && S.timeFix.key === (done ? 'sleep:' : 'bed:') + d ? timeFixHTML() : bedSideHTML(d, done)}</div></li>`);

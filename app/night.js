@@ -34,6 +34,19 @@ function sheetHTML() {
       <div class="eyebrow" style="margin-top:16px">今日の体調は？</div>${modeRow}
       <div class="row" style="margin-top:16px">${!mg.length ? '<button class="btn ghost" data-act="sheetGoGoals">目標の設定</button>' : ''}<span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
   }
+  if (s.kind === 'valo') {
+    const g = valoGate(d);
+    const cands = Object.values(S.tasks).filter(t => t.status === 'open' && !g.ids.includes(t.id)).sort(byDeadline).slice(0, 20);
+    const row = t => `<div class="vg-pick ${t.status === 'done' ? 'done' : ''}">${t.gone ? '<span class="box gone" aria-hidden="true"></span>' : `<button class="box" data-act="${t.status === 'done' ? 'taskUndo' : 'taskDone'}" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を${t.status === 'done' ? '未完了に戻す' : '完了にする'}">${t.status === 'done' ? CHECK : ''}</button>`}<span class="t">${esc(t.title)}</span><button class="vg-x" data-act="valoToggle" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を条件から外す">${lu('x', 14)}</button></div>`;
+    return `<div class="sheet"><div class="card vg-sheet"><h3>${ICON.pad} VALO の条件</h3>
+      <div class="vg-state ${g.state}">${lu(g.state === 'open' ? 'lock-open' : 'lock', 16)}${VALO_TX[g.state]}${g.need ? `<b>${g.done}/${g.need}</b>` : ''}${info('今日の必須タスクがぜんぶ完了で解禁。未完了に戻すとロック。ロック中にPCで起動すると、警告して記録する')}</div>
+      <div class="eyebrow" style="margin-top:12px">今日の必須タスク</div>
+      ${g.list.length ? g.list.map(row).join('') : '<div class="muted" style="font-size:13px;margin-top:4px">なし</div>'}
+      <div class="eyebrow" style="margin-top:16px">追加</div>
+      <div class="pick-list" style="margin-top:8px">${cands.length ? cands.map(t => `<button data-act="valoToggle" data-arg="${esc(t.id)}">${lu('plus', 12)}${esc(t.title)}</button>`).join('') : '<span class="muted" style="font-size:13px">やることなし</span>'}</div>
+      ${g.hits.length ? `<div class="eyebrow" style="margin-top:16px">ロック中の起動</div><div class="vg-hitlist">${g.hits.map(h => `<span>${hm(h.at)}</span>`).join('')}</div>` : ''}
+      <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
+  }
   if (s.kind === 'which') {
     const y = addDays(d, -1);
     return `<div class="sheet"><div class="card"><h3>どの日の締め？</h3><p class="muted" style="margin:0 0 12px">朝6時を過ぎ、日付が変更済み</p>
@@ -70,6 +83,7 @@ function nightReviewHTML(d) {
   if (goals.length) h += row('目標', goals.map(g => `<div class="ic-row${g.status === 'done' ? ' nv-gdone' : ''}">${lu('sparkle', 13, { fill: g.status === 'done' })}${esc(g.title)}</div>`).join(''));
   h += row('記録', notes.length ? `${notes.length}回${mAvg ? `<span class="faint">・気分の平均 ${mAvg}</span>` : ''}<div class="nv-last">「${esc(String(notes[notes.length - 1].text || '').slice(0, 40))}${String(notes[notes.length - 1].text || '').length > 40 ? '…' : ''}」</div>` : '<span class="faint">なし</span>');
   h += row('完了', done.length ? done.slice(0, 5).map(t => `<div class="ic-row">${lu('check', 14)}${esc(t.title)}</div>`).join('') + (done.length > 5 ? `<div class="faint">ほか${done.length - 5}つ</div>` : '') : '<span class="faint">なし</span>');
+  { const g = valoGate(d); if (g.need || g.hits.length) h += row('VALO', `${VALO_TX[g.state]}${g.need ? `<span class="faint"> ${g.done}/${g.need}</span>` : ''}${g.hits.length ? `<span class="faint">・ロック中の起動 ${g.hits.length}回</span>` : ''}`); }
   if (timers.length) h += row('タイマー', `${timers.length}回${tmin ? `・${fmtMin(tmin)}` : ''}`);
   if (game) h += row('ゲーム', fmtMin(game));
   return `<div class="card nv">${h}</div>`;
@@ -122,6 +136,13 @@ function nightHTML() {
 // シート
 A.showGoals = () => { S.sheet = { kind: 'first' }; render(); };
 A.closeSheet = () => { S.sheet = null; render(); };
+// VALO の条件：今日の必須タスクに入れる／外す（sheet からもタスクの画面からも）
+A.valoOpen = () => { S.sheet = { kind: 'valo' }; render(); };
+A.valoToggle = id => {
+  if (!id) return; const d = today(); const g = valoGate(d);
+  const ids = g.ids.includes(id) ? g.ids.filter(x => x !== id) : [...g.ids, id].slice(0, 20);
+  patchDay(d, { valoGate: { ids, at: Date.now() } }); // PC へは、サーバーの pc_config が判定して渡す
+};
 A.sheetGoGoals = () => { S.sheet = null; A.go('tasks'); };
 A.okaeriSave = () => { const text = (S.drafts['okaeri-text'] || '').trim(); if (text) { const d = today(); const day = getDay(d); patchDay(d, { entries: [...(day.entries || []), { id: uid(), t: Date.now(), text }] }); } S.drafts['okaeri-text'] = ''; S.sheet = null; render(); };
 

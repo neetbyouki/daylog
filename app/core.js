@@ -101,6 +101,9 @@ const LU = {
   'volume-2': '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
   'volume-x': '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
   'play': '<polygon points="6 3 20 12 6 21 6 3"/>',
+  'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  'lock': '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  'lock-open': '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
   'coffee': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
   'skip-forward': '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
   'pause': '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
@@ -280,6 +283,18 @@ const promiseLvText = lv => lv === 'full' ? 'ふつう' : lv === 'min' ? '半分
 // 名前（半分のときは「着替える（上だけ）」）
 const promiseName = (p, lv) => lv === 'min' ? `${p.title}（${p.min}）` : p.title;
 const promiseMark = lv => lv === 'full' ? '●' : lv === 'min' ? '◐' : '○';
+// VALO の解禁（2027-01-02）：その日の必須タスク（days.valoGate.ids）がぜんぶ終わったら解禁。未完了に戻したらまたロック。時刻の条件なし
+// ・必須タスクが0件のときは「未設定」でロック扱い。消したタスクは終わっていない扱い（条件から外すのは自分で）
+// ・判定の正はサーバー（pc_config が同じ決まりで計算して PC に渡す）。PC はロック中に起動したら警告して days.valo.hits に記録する
+function valoGate(d) {
+  const day = getDay(d); const g = day.valoGate || {}; const ids = Array.isArray(g.ids) ? g.ids : [];
+  const list = ids.map(id => S.tasks[id] || { id, title: '（削除したタスク）', gone: true });
+  const done = list.filter(t => t.status === 'done').length;
+  const hits = ((day.valo && day.valo.hits) || []).filter(h => h && h.at);
+  return { ids, list, done, need: ids.length, state: !ids.length ? 'unset' : done === ids.length ? 'open' : 'locked', hits };
+}
+const valoReq = id => valoGate(today()).ids.includes(id);
+const VALO_TX = { unset: '未設定', locked: 'ロック中', open: '解禁' };
 const promiseDot = lv => `<span class="yk-dot ${lv || ''}" aria-hidden="true"></span>`; // 円：まだは輪、半分は半分、ふつうは全部
 // その日に守れた約束（今の約束の一覧で数える。名前は今のもの）
 function promisesKept(d) { const day = getDay(d); return promiseList().map((p, i) => ({ ...p, n: PROMISE_NUM[i] || '', lv: promiseLv(day, p.id), at: promiseAt(day, p.id) })).filter(p => p.lv); }
