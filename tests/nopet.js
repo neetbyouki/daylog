@@ -59,11 +59,10 @@ async function open(b, { time, seed }) {
     await p.click('[data-act="toggleSettings"]'); await p.waitForTimeout(300);
     await p.click('[data-act="openNight"]'); await p.waitForTimeout(400);
     const steps = await p.$$eval('.steps-dots i', e => e.length);
-    check('夜モードは5つ（振り返り・締め・目標と約束・寝る前チェック・星座）', steps === 5, steps);
-    await p.click('[data-act="nightNext"]'); await p.waitForTimeout(300); await p.click('[data-act="nightNext"]'); await p.waitForTimeout(300);
-    check('目標と約束に「ペットと作業する？」がない', !/ペット/.test(await p.$eval('.sheet', e => e.innerText)));
+    check('夜モードは3つ（振り返り・締め・星座）', steps === 3, steps);
+    check('振り返りに「ペットと作業する？」がない', !/ペット/.test(await p.$eval('.sheet', e => e.innerText)));
     await p.click('[data-act="nightNext"]'); await p.waitForTimeout(300); await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
-    check('寝る前チェックの次は星座', /今日の星座/.test(await p.$eval('.sheet', e => e.innerText)));
+    check('締めの次は星座', /今日の星座/.test(await p.$eval('.sheet', e => e.innerText)));
     await p.evaluate(() => document.querySelector('[data-act="nightFinish"]').click()); await p.waitForTimeout(400);
     // タイマー：ふつうに使えて、記録に pw は付かない
     await p.click('[data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(300);

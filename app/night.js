@@ -43,10 +43,12 @@ function sheetHTML() {
   return '';
 }
 
-// 夜モード（2026-11-27 作り直し・2026-12-30 ペットの一言を外した）：今日の振り返り → 締め → 目標と約束 → 寝る前チェック → 今日の星座
+// 夜モード（2026-11-27 作り直し・2026-12-30 ペットの一言を外した・2027-01-01 5画面→3画面）：今日の振り返り → 締め → 今日の星座
+// ・振り返りで約束もその場でチェックできる（前の「目標と約束」）。締めに薬のチェックも入れた（前の「寝る前チェック」）
+// ・気分・体調は、日中の記録があればその平均を最初から選んでおく（押さなくても締められる）
 // 明日の予定づくりと「起きる」予定を送るのはやめた。朝の「今日の予定を足す」（＋ボタン）だけが予定を作る流れ（morning）を使う
-const NIGHT_STEPS = ['今日の振り返り', '締め', '目標と約束', '寝る前チェック', '今日の星座'];
-const NIGHT_KEYS = ['review', 'close', 'goals', 'check', 'star'];
+const NIGHT_STEPS = ['今日の振り返り', '締め', '今日の星座'];
+const NIGHT_KEYS = ['review', 'close', 'star'];
 const MORNING_KEYS = ['plan', 'send'];
 const nightKey = n => (n.morning ? MORNING_KEYS : NIGHT_KEYS)[n.step];
 const nightStepOf = k => NIGHT_KEYS.indexOf(k);
@@ -63,7 +65,9 @@ function nightReviewHTML(d) {
   const row = (k, v) => `<div class="nv-row"><span class="nv-k">${k}</span><div class="nv-v">${v}</div></div>`;
   let h = '';
   h += row('起床', w ? `${hm(w)} · ${fmtMin(Math.max(0, Math.round((Math.min(now, dayStart(d).getTime() + 24 * 3600e3) - w) / 6e4)))}経過` : '<span class="faint">起床時刻不明</span>');
-  h += row('約束', pl.length ? `<span class="nv-pr">${pl.map(p => { const lv = promiseLv(day, p.id); return `<span>${promiseDot(lv)}${esc(promiseName(p, lv))}</span>`; }).join('')}</span><span class="faint">${pk.length}/${pl.length}</span>` : '<span class="faint">なし</span>');
+  h += row('約束', pl.length ? `<span class="nv-pr">${pl.map(p => { const lv = promiseLv(day, p.id); return `<button class="nv-prb ${lv || ''}${fxc('pr' + p.id, 'pop')}" data-act="promiseTap" data-arg="${esc(p.id)}" aria-pressed="${!!lv}" aria-label="${esc(p.title)}：${promiseLvText(lv)}（押すと まだ→半分→ふつう）">${promiseDot(lv)}${esc(promiseName(p, lv))}</button>`; }).join('')}</span><span class="faint">${pk.length}/${pl.length}</span>` : '<span class="faint">なし</span>');
+  const goals = [...activeGoals('month', monthKey(d)), ...activeGoals('week', weekStart(d))];
+  if (goals.length) h += row('目標', goals.map(g => `<div class="ic-row${g.status === 'done' ? ' nv-gdone' : ''}">${lu('sparkle', 13, { fill: g.status === 'done' })}${esc(g.title)}</div>`).join(''));
   h += row('記録', notes.length ? `${notes.length}回${mAvg ? `<span class="faint">・気分の平均 ${mAvg}</span>` : ''}<div class="nv-last">「${esc(String(notes[notes.length - 1].text || '').slice(0, 40))}${String(notes[notes.length - 1].text || '').length > 40 ? '…' : ''}」</div>` : '<span class="faint">なし</span>');
   h += row('完了', done.length ? done.slice(0, 5).map(t => `<div class="ic-row">${lu('check', 14)}${esc(t.title)}</div>`).join('') + (done.length > 5 ? `<div class="faint">ほか${done.length - 5}つ</div>` : '') : '<span class="faint">なし</span>');
   if (timers.length) h += row('タイマー', `${timers.length}回${tmin ? `・${fmtMin(tmin)}` : ''}`);
@@ -84,19 +88,8 @@ function nightHTML() {
     const scale = (k, label, color) => `<div style="margin-top:12px"><div class="eyebrow">${label}</div><div class="scale" role="group" aria-label="${label}">${[1, 2, 3, 4, 5].map(i => `<button style="--c:${color}" data-act="nightScore" data-arg="${k}:${i}" aria-pressed="${n[k] === i}">${i}</button>`).join('')}</div><div class="scale-l"><span>低い</span><span>高い</span></div></div>`;
     body = `${scale('mood', '今日の気分', 'var(--mood)')}${scale('body', '今日の体調', 'var(--body)')}
       <div style="margin-top:16px"><div class="eyebrow">今日のまとめ</div><textarea class="field" id="night-text" data-draft placeholder="出来事・思ったこと">${esc(draft('night-text', n.text || ''))}</textarea></div>
-      ${(!n.mood || !n.body) ? '' : ''}`;
-    foot = `${back}<span class="spacer"></span>${day.mode === 'rest' ? '<button class="btn" data-act="nightQuick">ここで締める</button>' : ''}<button class="btn primary" data-act="nightNext">次へ</button>`;
-  } else if (key === 'goals') {
-    const mg = activeGoals('month', monthKey(d)), wg = activeGoals('week', weekStart(d)); const pl = promiseList();
-    const row = g => `<div class="goal concept ${g.status === 'done' ? 'done' : ''}"><span class="gmark" aria-hidden="true">${lu('sparkle', 14, { fill: g.status === 'done' })}</span><div class="title">${esc(g.title)}</div><span class="pill">${g.scope === 'month' ? '今月' : '今週'}</span></div>`;
-    body = `<div class="eyebrow">今日の約束</div>
-      ${pl.length ? pl.map((p, i) => { const lv = promiseLv(day, p.id); return `<button class="bigcheck yk-check ${lv || ''}" data-act="promiseTap" data-arg="${esc(p.id)}" aria-pressed="${!!lv}" style="margin-top:8px"><span class="box" aria-hidden="true">${promiseDot(lv)}</span><span>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint yk-st">（${esc(p.min)}）</span></span></button>`; }).join('')
-        + `<div class="faint" style="font-size:12px;margin-top:8px">${pl.every(p => promiseLv(day, p.id)) ? '全達成' : ''}</div>` : '<div class="muted" style="font-size:14px;margin-top:8px">約束なし（タスクの画面の目標から設定）</div>'}
-      ${mg.length || wg.length ? `<div class="eyebrow" style="margin-top:16px">今月・今週の目標</div><div class="card" style="margin-top:8px">${[...mg, ...wg].map(row).join('')}</div>` : ''}`;
-    foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
-  } else if (key === 'check') {
-    body = `<button class="bigcheck" data-act="nightMeds" aria-pressed="${!!n.meds}"><span class="box">${n.meds ? CHECK : ''}</span><span>薬を飲んだ</span></button>`;
-    foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">次へ</button>`;
+      <button class="bigcheck" data-act="nightMeds" aria-pressed="${!!n.meds}" style="margin-top:12px"><span class="box">${n.meds ? CHECK : ''}</span><span>薬</span></button>`;
+    foot = `${back}<span class="spacer"></span><button class="btn primary" data-act="nightNext">締め</button>`;
   } else if (key === 'star') {
     const quiet = day.mode === 'rest' && S.settings.restQuiet;
     body = `<div class="rise ${quiet ? 'static' : ''}" id="rise"><canvas id="rise-canvas" aria-label="今日の星座"></canvas><div class="nm">${esc(n.name || `${shortLabel(d)}の星座`)}</div></div>
@@ -141,12 +134,12 @@ A.openNight = () => {
 A.nightFor = d => { S.sheet = null; startNight(d); };
 function startNight(d) {
   const day = getDay(d); const c = day.close || {};
-  S.night = { date: d, step: 0, mood: c.mood || 0, body: c.body || 0, text: c.text || '', plan: [], sent: {}, meds: !!day.meds, comment: c.comment || '', name: c.name || '' };
+  S.night = { date: d, step: 0, mood: c.mood || moodAvg(d, 'mood') || 0, body: c.body || moodAvg(d, 'body') || 0, text: c.text || '', plan: [], sent: {}, meds: !!day.meds, comment: c.comment || '', name: c.name || '' };
   S.drafts['night-text'] = c.text || '';
   render();
 }
 A.nightClose = () => { if (S.night && S.night.morning) { S.night = null; render(); return; } saveNightPartial(); S.night = null; render(); };
-A.nightBack = () => { const n = S.night; n.step = Math.max(0, n.step - 1); if (!n.morning && nightKey(n) === 'goals' && getDay(n.date).mode === 'rest') n.step--; render(); };
+A.nightBack = () => { const n = S.night; n.step = Math.max(0, n.step - 1); render(); };
 A.nightScore = arg => { const [k, v] = arg.split(':'); S.night[k] = S.night[k] === Number(v) ? 0 : Number(v); render(); };
 function saveNightPartial() {
   const n = S.night; if (!n) return; const day = getDay(n.date);
@@ -165,12 +158,10 @@ A.nightNext = () => {
     if (key === 'send') { finishMorning(); return; }
     n.step++; render(); return;
   }
-  if (key === 'close' || key === 'check') saveNightPartial();
+  if (key === 'close') saveNightPartial();
   n.step++;
-  if (nightKey(n) === 'goals' && getDay(n.date).mode === 'rest') n.step++;
   render();
 };
-A.nightQuick = () => { saveNightPartial(); S.night.step = nightStepOf('check'); render(); };
 A.planAdd = id => {
   const t = S.tasks[id]; if (!t) return; const n = S.night;
   n.plan.push({ id: uid(), taskId: id, title: t.title, start: nextSlot(), minutes: (WEIGHTS[t.weight] && WEIGHTS[t.weight].min) || t.minutes || 60 }); n.check = null; render();
@@ -244,6 +235,15 @@ A.nightFinish = async () => {
   S.night = null; render(); toast('おやすみ。今日の星座が完成');
   recordBedActual(d, now);
 };
+// Muse で締めた日（close.by === 'muse'）は、カレンダーの「🌙 寝る時刻」を「🌙 就寝」へ動かす処理を、次に Daylog を開いたときに追いつかせる
+const museBedDone = new Set();
+function syncMuseBed() {
+  if (!S.mcp || !canWrite()) return;
+  for (const d of [today(), addDays(today(), -1)]) {
+    const day = getDay(d); const bt = day.bedtime || {};
+    if (day.close && day.close.done && day.close.by === 'muse' && bt.actual && !bt.recorded && !museBedDone.has(d)) { museBedDone.add(d); recordBedActual(d, bt.actual); }
+  }
+}
 // 夜モードを終えた時刻を「実際に寝た時刻」として記録する。
 // .｡oOの「🌙 寝る時刻」はその時刻へ動かして「🌙 就寝」にする（予定がなければ記録として1つ作る）
 const BED_DONE_TITLE = '🌙 就寝';

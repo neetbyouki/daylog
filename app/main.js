@@ -62,7 +62,7 @@ let rzT = 0; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = 
 function markLoaded(k) { S.loaded[k] = true; if (S.loadFailed) return; if (!S.ready && S.loaded.settings && S.loaded.days && S.loaded.tasks && S.loaded.goals) { S.ready = true; onReady(); } render(); }
 function onReady() {
   tmSync(); // 動いているタイマーがあれば、閉じていても終わりを知らせられるようにサーバーへ
-  runDaily(); loadEvents(today()); syncPC();
+  runDaily(); loadEvents(today()); syncPC(); syncMuseBed();
 }
 function runDaily() {
   const d = today(); if (S.dailyDone === d) return; S.dailyDone = d;
@@ -123,7 +123,7 @@ async function boot() {
   S.owner = user ? await user.isOwner().catch(() => false) : false;
   if (!S.owner) { S.fatal = 'Daylogは持ち主専用'; render(); return; }
   S.db = db;
-  window.claude.use('mcp').then(m => { S.mcp = m; if (S.ready) { loadEvents(today()); syncPC(); } render(); });
+  window.claude.use('mcp').then(m => { S.mcp = m; if (S.ready) { loadEvents(today()); syncPC(); syncMuseBed(); } render(); });
   db.doc('settings/main').onSnapshot(snap => { const v = snap.exists ? snap.data() : null; S.settings = { ...DEFAULTS, ...(v || {}), cals: { ...DEFAULTS.cals, ...((v && v.cals) || {}) } }; markLoaded('settings'); }, err => loadErr('settings', err));
   const cutoff = addDays(today(), -400); S.oldFrom = cutoff;
   subscribe('days', 'days', null, { where: ['date', '>=', cutoff], keepBefore: cutoff });

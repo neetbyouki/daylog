@@ -385,7 +385,7 @@ function evMenuHTML(d, x, key) {
 function bellHTML(x) {
   const n = x.cal === 'app' && S.notify[x.id]; if (!n) return '';
   const at = n.notifyAt ? hm(Date.parse(n.notifyAt)) : '';
-  if (n.status === 'sent') return `<span class="bell sent" data-tip="${esc(`${n.sentAt ? hm(Date.parse(n.sentAt)) : at}に通知を送った`)}">${lu('bell', 14)}${lu('check', 12)}</span>`;
+  if (n.status === 'sent') return `<span class="bell sent" data-tip="${esc(`${n.sentAt ? hm(Date.parse(n.sentAt)) : at}に通知を送信`)}">${lu('bell', 14)}${lu('check', 12)}</span>`;
   return `<span class="bell" data-tip="${esc(`${at}にスマホへ通知する予定`)}">${ICON.bell}</span>`;
 }
 // 時の線を引く範囲：起きた時刻〜寝る時刻（夜モード後はその時刻）。今日はそれを過ぎても「いま」まで伸ばす

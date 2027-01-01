@@ -318,7 +318,7 @@ function starsForDay(d) {
   // 約束の星：ふつうは金色、半分は小さな金色
   for (const p of promisesKept(d)) out.push({ k: 'gold', small: p.lv === 'min', t: p.at || dayStart(d).getTime() + 13.5 * 3600e3, id: 'p' + p.id + d, label: `約束：${promiseName(p, p.lv)}` });
   for (const g of Object.values(S.goals)) if (g.status === 'done' && g.doneAt && logicalDate(g.doneAt) === d) out.push({ k: 'gold', t: g.doneAt, id: 'g' + g.id, label: '目標達成：' + g.title });
-  if (day.close && day.close.done) out.push({ k: 'night', t: day.close.at, id: 'n' + d, label: '夜モード完了' + (day.close.text ? '：' + day.close.text : '') });
+  if (day.close && day.close.done) out.push({ k: 'night', t: day.close.at, id: 'n' + d, label: (day.close.by === 'muse' ? '締め（Muse）' : '夜モード完了') + (day.close.text ? '：' + day.close.text : '') });
   return out.sort((a, b) => a.t - b.t);
 }
 

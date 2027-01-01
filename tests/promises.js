@@ -83,28 +83,27 @@ const fmt = t => new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T'
   await p.evaluate(() => { const b = document.querySelector('[data-act="closeSheet"]'); if (b) b.click(); }); await p.waitForTimeout(300);
   // 夜モード：目標と約束
   await p.click('[data-act="openNight"]'); await p.waitForTimeout(500);
-  let nt0 = await p.evaluate(() => document.body.innerText);
+  let nt0 = await p.evaluate(() => document.body.innerText); let ok3;
   check('夜モードの1つめは「今日の振り返り」', /今日の振り返り/.test(nt0) && /起床/.test(nt0) && /約束/.test(nt0) && !/起きる時刻|明日の予定/.test(nt0), nt0.slice(0, 300));
   await p.screenshot({ path: 'pr-night-review.png' });
+  ok3 = await p.$$eval('.steps-dots i', e => e.length); check('夜モードは3つ（振り返り・締め・星座）', ok3 === 3, ok3);
+  check('振り返りで約束の状態が見える', /着替える（上だけ）/.test(nt0) && /アニメ見る/.test(nt0) && !/最低ライン/.test(nt0), nt0);
+  await p.click('.nv-prb[data-arg="p3"]'); await p.waitForTimeout(500);
+  check('振り返りでそのまま約束をチェックできる', day().promises.p3 === 'min');
+  let nt = await p.evaluate(() => document.body.innerText); check('ぜんぶ守れた日の一言', /全達成/.test(nt));
+  // 締め：気分・体調・まとめ・薬（前の「寝る前チェック」）
   await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
-  await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
-  let nt = await p.evaluate(() => document.querySelector('#app-over') ? document.querySelector('#app-over').innerText : document.body.innerText);
+  nt = await p.evaluate(() => document.querySelector('.sheet').innerText);
   await p.screenshot({ path: 'pr-night.png' });
-  check('夜モードの2つめは「目標と約束」', /目標と約束/.test(nt) && /今日の約束/.test(nt) && !/毎日の習慣/.test(nt), nt.slice(0, 200));
-  check('夜モードで状態が見える', /① 着替える\s*（上だけ）/.test(nt) && /③ アニメ見る\s*（半分）/.test(nt) && !/最低ライン/.test(nt), nt);
-  await p.click('.yk-check[data-arg="p3"]'); await p.waitForTimeout(500);
-  check('夜モードでもチェックできる', day().promises.p3 === 'min');
-  nt = await p.evaluate(() => document.body.innerText); check('ぜんぶ守れた日の一言', /全達成/.test(nt));
-  // 寝る前チェック → 星座（2026-12-30 ペットの一言を外した）
-  await p.click('[data-act="nightNext"]'); await p.waitForTimeout(500);
-  nt = await p.evaluate(() => document.body.innerText); check('4つめは「寝る前チェック」', /寝る前チェック/.test(nt), nt.slice(0, 200));
+  check('2つめは「締め」（気分・体調・まとめ・薬）', /締め/.test(nt) && /今日の気分/.test(nt) && /今日の体調/.test(nt) && /薬/.test(nt), nt.slice(0, 200));
+  await p.click('[data-act="nightMeds"]'); await p.waitForTimeout(200);
   await p.click('[data-act="nightNext"]'); await p.waitForTimeout(800);
   nt = await p.evaluate(() => document.body.innerText);
-  check('5つめは「今日の星座」（ペットの一言はない）', /今日の星座/.test(nt) && !/ペット/.test(nt), nt.slice(0, 200));
+  check('3つめは「今日の星座」', /今日の星座/.test(nt) && !/ペット/.test(nt), nt.slice(0, 200));
   check('起床の予定は作らない', !calls.some(x => /create_event|wake/.test(x)));
   await p.screenshot({ path: 'pr-night-star.png' });
   await p.evaluate(() => document.querySelector('[data-act="nightFinish"]').click()); await p.waitForTimeout(800);
-  check('おやすみで閉じる', !(await p.$('[aria-label="夜モード"]')) && day().close.done, day().close);
+  check('おやすみで閉じる（薬も残る）', !(await p.$('[aria-label="夜モード"]')) && day().close.done && day().meds === true, day().close);
   // 目標の編集：約束を直す・お知らせ
   await p.click('[data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(500);
   let gt = await p.evaluate(() => document.querySelector('.goals').innerText);
