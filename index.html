@@ -131,6 +131,44 @@ h2.sec .r{letter-spacing:0;font-size:12px}
 .vg-pick .box{display:grid;place-items:center;width:20px;height:20px;padding:0;border-radius:8px;border:1.5px solid var(--fg-3);background:none;color:inherit;flex:none;cursor:pointer}.vg-pick .box.gone{border-style:dashed;cursor:default}
 .vg-pick.done .box{border-color:#7fd1a5;color:#7fd1a5}.vg-pick.done .t{color:var(--fg-2);text-decoration:line-through}
 .vg-pick .t{flex:1;min-width:0;overflow-wrap:anywhere}.vg-x{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:12px;background:none;color:var(--fg-3);cursor:pointer;flex:none}@media (hover:hover){.vg-x:hover{background:rgba(255,255,255,.06);color:var(--fg)}}
+/* 1時間1ますの中の記録：ふつうの流れと同じ見た目（.flow の記録のルールを写したもの） */
+.hg .c2{min-width:0;line-height:var(--row)}
+.hg button.more{float:right;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:8px;padding:0;border:0;border-radius:8px;background:none;color:var(--fg-3)}
+.hg button.more[aria-expanded="true"]{color:var(--fg);background:var(--panel-2)}
+@media (hover:hover){.hg button.more:hover{color:var(--fg);background:var(--panel-2)}}
+.hg button.more{opacity:.6}
+@media (hover:hover){.hg button.more{opacity:0}}
+@media (hover:hover){.hg li:hover button.more,.hg .fr:hover button.more,.hg button.more:focus-visible,.hg button.more[aria-expanded="true"]{opacity:1}}
+.hg{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+/* 1時間1ます（hg-） */
+.hg-h{display:grid;grid-template-columns:36px 1fr;border-bottom:1px solid var(--line)}
+.hg-h > time{padding:6px 8px 0 0;text-align:right;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.hg-h.cur > time{color:var(--blue);font-weight:600}
+.hg-cell{position:relative;min-height:48px;padding:4px 8px 4px 16px;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.hg-h.past .hg-cell{background:rgba(255,255,255,.012)}
+.hg-bar{position:absolute;left:4px;top:0;bottom:0;width:4px;border-radius:2px;background:rgba(255,255,255,.04)}
+.hg-bar i{position:absolute;left:0;right:0;border-radius:2px;background:var(--c,#7fb6ff)}
+.hg-bar i.gm{background:var(--game);opacity:.85}.hg-bar i.sl{background:rgba(160,170,200,.35)}
+.hg-it{display:flex;align-items:baseline;gap:8px;min-height:28px;font-size:14px;line-height:1.35}
+.hg-it > time{flex:none;width:40px;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.hg-it .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.hg-it .dur,.hg-it .evstate{flex:none;font-size:12px;color:var(--fg-3)}
+.hg-ev{cursor:pointer;border-radius:8px;margin-left:-6px;padding:2px 6px;background:color-mix(in oklab,var(--c) 14%,transparent)}
+.hg-ev.is-now{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c) 60%,transparent)}
+.hg-ev.canceled .t{text-decoration:line-through;color:var(--fg-3)}
+.hg-ev.ended .t{color:var(--fg-2)}
+.hg-gm span{display:inline-flex;align-items:center;gap:6px;color:#f0b98a}
+.hg-mark span{display:inline-flex;align-items:center;gap:6px;color:var(--fg-2)}
+.hg-en .c2{flex:1;min-width:0}
+.hg-en .c2 .dots{margin-left:8px}
+.hg-now{position:absolute;left:0;right:0;height:0;border-top:1.5px solid var(--blue);z-index:1;pointer-events:none}
+.hg-now span{position:absolute;right:0;top:-9px;font-size:11px;font-weight:600;color:var(--blue);background:var(--ink);padding:0 4px;border-radius:4px}
+.hg-nowrow{position:relative;color:var(--blue);font-weight:600}.hg-nowrow > time{color:var(--blue)}
+.hg-nowrow::after{content:'';flex:1;align-self:center;border-top:1.5px solid var(--blue);opacity:.8}
+.hg-add{align-self:flex-end;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px dashed var(--line-2);background:none;color:var(--fg-3);cursor:pointer;opacity:0;transition:opacity 200ms var(--t-ease)}
+@media (hover:hover){.hg-h:not(.past) .hg-cell:hover .hg-add{opacity:1}}
+.hg-add:focus-visible{opacity:1}
+@media (hover:none){.hg-add{opacity:.6}}
 .vg-hitlist{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#f0a58a;font-variant-numeric:tabular-nums}
 .nv-last{font-size:13px;color:var(--fg-2);margin-top:2px}
 /* 自分との約束：体調ボタンの下に3つ。1回で最低ライン（半分）、2回でふつう（全部） */
@@ -524,8 +562,8 @@ html{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-t
 button,[role="switch"],summary,.fr[data-act],.title[data-act]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 :where(button,[role="switch"],summary,a[href]):not(:disabled):not([aria-disabled="true"]):active{scale:.97;filter:brightness(1.18);transition-duration:var(--press-in)}
 :where(button,[role="switch"],summary,a[href]){transition:scale var(--press-out) var(--t-ease),filter var(--press-out) var(--t-ease)}
-.info,.fixbtn,.more,.gamechip,.iconbtn,.icon-btn,.mode,.vg-chip,.nv-prb,.seg button,.wd button,.bell,.check,.night-btn,.scale button,.btn.sm,.link,summary,.vg-x,.ad,.calchip,.g-pill,.yk-b,.switch{position:relative}
-.info::after,.fixbtn::after,.more::after,.gamechip::after,.iconbtn::after,.icon-btn::after,.mode::after,.yk-b::after,.vg-chip::after,.nv-prb::after,.seg button::after,.wd button::after,.bell::after,.check::after,.night-btn::after,.scale button::after,.btn.sm::after,.link::after,.g-pill::after,.calchip::after,.switch::before,.ad::after,details.fold summary::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);translate:-50% -50%;border-radius:inherit}
+.info,.fixbtn,.more,.gamechip,.iconbtn,.icon-btn,.mode,.vg-chip,.nv-prb,.seg button,.wd button,.bell,.check,.night-btn,.scale button,.btn.sm,.link,summary,.vg-x,.ad,.calchip,.g-pill,.yk-b,.switch,.hg-add{position:relative}
+.info::after,.fixbtn::after,.more::after,.gamechip::after,.iconbtn::after,.icon-btn::after,.mode::after,.yk-b::after,.vg-chip::after,.nv-prb::after,.seg button::after,.wd button::after,.bell::after,.check::after,.night-btn::after,.scale button::after,.btn.sm::after,.link::after,.g-pill::after,.calchip::after,.switch::before,.ad::after,details.fold summary::after,.hg-add::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);translate:-50% -50%;border-radius:inherit}
 .sheet,.overlay,.nm-body,.nr-body{overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){:where(button,[role="switch"],summary,a[href]):active{scale:none}}
 .nav button:active .gi{transform:scale(.9)}

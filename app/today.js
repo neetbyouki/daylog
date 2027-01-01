@@ -216,12 +216,15 @@ function timelineHTML(d, o = {}) {
   for (const e of loose) rows.push({ kind: 'en', t: e.t, o: 2, e });
   if (isToday && !ongoing.length) rows.push({ kind: 'now', t: now, o: 3 });
   rows.sort((a, b) => a.t - b.t || a.o - b.o);
+  const grid = !ro && flowGrid();
+  const gridBtn = ro ? '' : `<button class="iconbtn" data-act="flowGrid" aria-pressed="${grid}" aria-label="${grid ? 'ふつうの流れに戻す' : '1時間1ますで見る'}" title="${grid ? 'ふつうの流れ' : '1時間1ます'}">${lu(grid ? 'list' : 'rows-3', 18)}</button>`;
   const tools = st.loading ? '<span class="thinking">読み込み中</span>'
     : ro ? (evSnapped(d) ? `<span class="faint snapnote" data-tip="その日の終わりの予定の形で残している">${lu('clock', 14)}その日のまま</span>` : '')
-    : S.mcp ? `<button class="iconbtn plusbtn" data-act="todayPlan" aria-label="今日の予定を足す" title="今日の予定を足す">${lu('plus', 18)}</button><button class="iconbtn" data-act="reloadEvents" aria-label="予定を読み込み直す" title="読み込み直す">${ICON.reload}</button>` : '';
+    : gridBtn + (S.mcp ? `<button class="iconbtn plusbtn" data-act="todayPlan" aria-label="今日の予定を足す" title="今日の予定を足す">${lu('plus', 18)}</button><button class="iconbtn" data-act="reloadEvents" aria-label="予定を読み込み直す" title="読み込み直す">${ICON.reload}</button>` : '');
   let h = `<h2 class="sec"><span>${esc(o.title || '今日の流れ')}</span><span class="r">${tools}</span></h2>`;
   if (!S.mcp) h += `<div class="err">Googleカレンダー未接続</div>`;
   if (st.error) h += `<div class="err">${esc(st.error.msg)}${st.error.code === 'approval_required' ? ' <button class="btn sm" data-act="reloadEvents">許可して読み込む</button>' : ''}</div>`;
+  if (grid) return h + hourGridHTML(d, { timed, items, rng, games, prevSleep, calOf, isOn });
   if (!rows.some(r => r.kind !== 'now')) {
     h += `<div class="empty">${ro ? (d > today() ? '予定なし' : '記録なし') : 'なし'}</div>`;
     return h;
@@ -298,6 +301,54 @@ function timelineHTML(d, o = {}) {
   // ゲームをした時間は、その時間の上に重ねるうすいオレンジの帯（予定にもかぶる）。位置は描いたあとに gameLinesLayout() が決める
   h += `<ul class="flow${games.length ? ' has-games' : ''}${ro ? ' ro' : ''}" data-day="${d}">${lis.join('')}</ul>`;
   return h;
+}
+// ── 1時間1ます（2027-01-02・ためし）：起床（なければ最初の予定・記録）の時から、寝る時刻（または今）の時まで、1時間ずつ1行
+// ・左端の細い帯：その1時間のうち、予定（カレンダーの色）・ゲーム（オレンジ）・睡眠（灰色）だった分を長さで塗る
+// ・中身：その1時間に始まった予定と、書いた記録（記録はふつうの流れと同じく押して直せる）。今の時刻は線
+// ・これからの空いたますは押すとその時刻で予定を作る。どちらで見るかは端末ごとに覚える（daylog-flow-grid）
+const FLOW_GRID_KEY = 'daylog-flow-grid';
+const flowGrid = () => { try { return localStorage.getItem(FLOW_GRID_KEY) === '1'; } catch (_) { return false; } };
+A.flowGrid = () => { try { if (flowGrid()) localStorage.removeItem(FLOW_GRID_KEY); else localStorage.setItem(FLOW_GRID_KEY, '1'); } catch (_) {} render(); };
+function hourGridHTML(d, c) {
+  const H = 3600e3, now = Date.now(), isToday = d === today();
+  const live = c.timed.filter(x => !x.canceled);
+  const bed = live.find(isBedEv);
+  const bt = getDay(d).bedtime; const closed = closedAt(d);
+  const bedAt = closed ? ((bt && bt.actual) || closed) : bed ? bed.start : bt && bt.time ? slotDate(d, bt.time).getTime() : null;
+  const wake = c.rng && c.rng.wake;
+  const ts = [...live.filter(x => !isBedEv(x)).flatMap(x => [x.start, x.end]), ...c.items.map(e => e.t), ...c.games.flatMap(g => [g.from, g.to]), wake, bedAt, isToday ? now : null].filter(Boolean);
+  if (!ts.length) return '<div class="empty">なし</div>';
+  const floorH = t => { const x = new Date(t); x.setMinutes(0, 0, 0); return x.getTime(); };
+  const d0 = dayStart(d).getTime(), d1 = d0 + 24 * H;
+  let from = Math.max(d0, floorH(wake || Math.min(...ts))), to = Math.min(d1, floorH(Math.max(...ts) - 1) + H);
+  if (to <= from) to = from + H;
+  const segs = []; // 左端の帯に塗るもの
+  if (wake && c.prevSleep && c.prevSleep < wake) segs.push({ a: c.prevSleep, b: wake, cls: 'sl' });
+  for (const x of live) if (!isBedEv(x)) segs.push({ a: x.start, b: x.end, col: c.calOf(x.cal).color });
+  for (const g of c.games) segs.push({ a: g.from, b: g.to, cls: 'gm' });
+  if (bedAt && (!isToday || closed)) segs.push({ a: bedAt, b: d1, cls: 'sl' });
+  const out = [];
+  for (let h0 = from; h0 < to; h0 += H) {
+    const h1 = h0 + H; const past = isToday ? h1 <= now : d < today(); const cur = isToday && h0 <= now && now < h1;
+    const bar = segs.filter(s => s.a < h1 && s.b > h0).map(s => `<i class="${s.cls || ''}" style="top:${((Math.max(s.a, h0) - h0) / H * 100).toFixed(1)}%;height:${((Math.min(s.b, h1) - Math.max(s.a, h0)) / H * 100).toFixed(1)}%${s.col ? ';--c:' + s.col : ''}"></i>`).join('');
+    const inside = [];
+    if (wake && wake >= h0 && wake < h1) inside.push({ t: wake, html: `<div class="hg-it hg-mark"><time>${hm(wake)}</time><span>${lu('sunrise', 14)}起床</span></div>` });
+    for (const x of live) if (!isBedEv(x) && x.start >= h0 && x.start < h1) {
+      const key = x.cal + '|' + x.id; const on = c.isOn(x);
+      inside.push({ t: x.start, html: `<div class="hg-it hg-ev${on ? ' is-now' : ''}${x.endedAt ? ' ended' : ''}" style="--c:${c.calOf(x.cal).color}" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="dur">${durText(x.end - x.start)}</span></div>` });
+    }
+    for (const x of c.timed) if (x.canceled && x.start >= h0 && x.start < h1) inside.push({ t: x.start, html: `<div class="hg-it hg-ev canceled" style="--c:${c.calOf(x.cal).color}"><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="evstate">キャンセル</span></div>` });
+    for (const g of c.games) if (g.from >= h0 && g.from < h1) inside.push({ t: g.from, html: `<div class="hg-it hg-gm"><time>${hm(g.from)}</time><span>${ICON.pad}${esc(g.name)}</span><span class="dur">${fmtMin(g.min)}</span></div>` });
+    for (const e of c.items) if (e.t >= h0 && e.t < h1) inside.push({ t: e.t, html: `<div class="hg-it hg-en${e.pr || e.sd || e.vg ? ' hg-yk' : ''}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, false)}</div></div>` });
+    if (bedAt && bedAt >= h0 && bedAt < h1) inside.push({ t: bedAt, html: `<div class="hg-it hg-mark"><time>${hm(bedAt)}</time><span>${lu('moon', 14)}${closed ? '就寝' : '寝る時刻'}</span></div>` });
+    if (cur && inside.length) inside.push({ t: now, html: `<div class="hg-it hg-nowrow"><time>${hm(now)}</time><span>いま</span></div>` }); // 中身があるますは、並びの中に「いま」の行（線が文字にかからないように）
+    inside.sort((a, b) => a.t - b.t);
+    const busy = segs.some(s => !s.cls && s.a < h1 && s.b > h0);
+    const add = !inside.length && !busy && isToday && h1 > now && S.mcp ? `<button class="hg-add" data-act="calNew" data-arg="${d}@${Math.round((Math.max(h0, now) - d0) / (15 * 6e4)) * 15}" aria-label="${hm(h0)}からの1時間に予定を入れる">${lu('plus', 14)}</button>` : '';
+    const nowLine = cur && !inside.length ? `<div class="hg-now" style="top:${((now - h0) / H * 100).toFixed(1)}%"><span>${hm(now)}</span></div>` : '';
+    out.push(`<li class="hg-h${past ? ' past' : ''}${cur ? ' cur' : ''}" data-ts="${h0}"><time>${new Date(h0).getHours()}</time><div class="hg-cell"><div class="hg-bar" aria-hidden="true">${bar}</div>${nowLine}${inside.map(x => x.html).join('')}${add}</div></li>`);
+  }
+  return `<ul class="hg" data-day="${d}" aria-label="1時間ごとの流れ">${out.join('')}</ul>`;
 }
 // ゲームの帯：今日の流れは時間に比例していないので、行の「時刻→高さ」を並べて、その間を按分して線の上下を決める
 function gameLinesLayout() { document.querySelectorAll('ul.flow[data-day]').forEach(gameLinesFor); }
