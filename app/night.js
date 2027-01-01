@@ -9,6 +9,15 @@ function overHTML() {
   if (S.sheet) return `<div class="overlay" role="dialog" aria-modal="true">${sheetHTML()}</div>`;
   return '';
 }
+// VALO の条件の部品（VALO のシートと朝の画面で共通）：必須タスクの一覧（完了の切りかえ・外す）＋追加の候補
+const valoRowHTML = t => `<div class="vg-pick ${t.status === 'done' ? 'done' : ''}">${t.gone ? '<span class="box gone" aria-hidden="true"></span>' : `<button class="box" data-act="${t.status === 'done' ? 'taskUndo' : 'taskDone'}" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を${t.status === 'done' ? '未完了に戻す' : '完了にする'}">${t.status === 'done' ? CHECK : ''}</button>`}<span class="t">${esc(t.title)}</span><button class="vg-x" data-act="valoToggle" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を条件から外す">${lu('x', 14)}</button></div>`;
+function valoPickHTML(d) {
+  const g = valoGate(d); const row = valoRowHTML;
+  const cands = Object.values(S.tasks).filter(t => t.status === 'open' && !g.ids.includes(t.id)).sort(byDeadline).slice(0, 20);
+  return `${g.list.length ? g.list.map(row).join('') : '<div class="muted" style="font-size:13px;margin-top:4px">なし</div>'}
+      <div class="eyebrow" style="margin-top:12px">追加</div>
+      <div class="pick-list" style="margin-top:8px">${cands.length ? cands.map(t => `<button data-act="valoToggle" data-arg="${esc(t.id)}">${lu('plus', 12)}${esc(t.title)}</button>`).join('') : '<span class="muted" style="font-size:13px">やることなし</span>'}</div>`;
+}
 function sheetHTML() {
   const s = S.sheet; const d = today(); const day = getDay(d);
   const modeRow = `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${day.mode === k}">${m.label}<small>${m.hint}</small></button>`).join('')}</div>`;
@@ -23,28 +32,34 @@ function sheetHTML() {
       <div class="eyebrow" style="margin-top:12px">今日の体調は？</div>${modeRow}
       <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="closeSheet">スキップ</button><span class="spacer"></span><button class="btn primary" data-act="okaeriSave">記録</button></div></div></div>`;
   }
-  if (s.kind === 'first') {
+  if (s.kind === 'first') { // 朝の画面（2027-01-02 作り直し）：体調 → 今日の予定 → VALO の条件 → 約束 → 目標
     const mk = monthKey(d), wk = weekStart(d);
     const mg = activeGoals('month', mk), wg = activeGoals('week', wk); const pl = promiseList();
-    const list = gs => gs.length ? gs.map(g => `<div class="row" style="padding:4px 0"><span style="display:inline-grid;color:${g.status === 'done' ? 'var(--gold)' : 'var(--fg-3)'}">${lu('sparkle', 14, { fill: g.status === 'done' })}</span><span style="min-width:0;overflow-wrap:anywhere">${esc(g.title)}</span></div>`).join('') : '<div class="faint" style="font-size:13px">なし</div>';
-    return `<div class="sheet"><div class="card"><div class="eyebrow">${dayLabel(d)}</div><h3>今日の目標</h3>
-      <div class="note" style="margin-top:8px"><span class="k">今月</span><div class="v">${list(mg)}</div></div>
-      <div class="note" style="margin-top:8px"><span class="k">今週</span><div class="v">${list(wg)}</div></div>
-      <div class="note" style="margin-top:8px"><span class="k">約束</span><div class="v">${pl.length ? pl.map((p, i) => `<div>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint">（${esc(p.min)}）</span></div>`).join('') : '<span class="muted">なし</span>'}</div></div>
+    const wake = wakeAt(d), sl = sleepAt(addDays(d, -1));
+    const slept = wake && sl && wake - sl > 3600e3 && wake - sl < 20 * 3600e3 ? Math.round((wake - sl) / 6e4) : 0;
+    const bt = day.bedtime; const bed = bt && bt.time ? bt.time : bedSetting();
+    const meta = [wake ? `<span>起床 <b>${hm(wake)}</b></span>` : '', slept ? `<span>睡眠 <b>${fmtMin(slept)}</b></span>` : '', `<span>就寝予定 <b>${esc(bed)}</b></span>`].filter(Boolean).join('');
+    const evs = effEvents(d).filter(x => !x.allDay && !x.canceled && !isBedEv(x)).sort((a, b) => a.start - b.start);
+    const ads = effEvents(d).filter(x => x.allDay && !x.canceled);
+    const evHTML = evs.length || ads.length ? `<ul class="am-ev">${ads.map(x => `<li><time>終日</time><i style="--c:${calOfKey(x.cal).color}"></i><span>${esc(x.title)}</span></li>`).join('')}${evs.map(x => `<li><time>${hm(x.start)}</time><i style="--c:${calOfKey(x.cal).color}"></i><span>${esc(x.title)}</span></li>`).join('')}</ul>` : '<div class="am-none">なし</div>';
+    const goal = (l, gs) => gs.length ? `<div class="am-goal"><span class="k">${l}</span><span>${gs.map(g => esc(g.title)).join('・')}</span></div>` : '';
+    const sec = (title, body, extra = '') => `<section class="am-sec"><div class="am-h"><span>${title}</span>${extra}</div>${body}</section>`;
+    return `<div class="sheet"><div class="card am"><div class="eyebrow">${dayLabel(d)}</div><h3>今日の準備</h3>
+      <div class="am-meta">${meta}</div>
       ${yesterdayNightHTML()}
-      <div class="eyebrow" style="margin-top:16px">今日の体調は？</div>${modeRow}
-      <div class="row" style="margin-top:16px">${!mg.length ? '<button class="btn ghost" data-act="sheetGoGoals">目標の設定</button>' : ''}<span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
+      ${sec('体調', modeRow)}
+      ${sec('予定', evHTML, evs.length ? `<b>${evs.length}</b>` : '')}
+      ${sec(`${ICON.pad}VALO の条件`, valoPickHTML(d), `<span class="vg-state sm ${valoGate(d).state}">${lu(valoGate(d).state === 'open' ? 'lock-open' : 'lock', 12)}${VALO_TX[valoGate(d).state]}</span>`)}
+      ${pl.length ? sec('約束', `<div class="am-pr">${pl.map((p, i) => `<div>${PROMISE_NUM[i]} ${esc(p.title)}<span class="faint">（${esc(p.min)}）</span></div>`).join('')}</div>`) : ''}
+      ${mg.length || wg.length ? sec('目標', goal('今月', mg) + goal('今週', wg)) : ''}
+      <div class="row" style="margin-top:16px">${!mg.length && !wg.length ? '<button class="btn ghost" data-act="sheetGoGoals">目標の設定</button>' : ''}<span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
   }
   if (s.kind === 'valo') {
     const g = valoGate(d);
-    const cands = Object.values(S.tasks).filter(t => t.status === 'open' && !g.ids.includes(t.id)).sort(byDeadline).slice(0, 20);
-    const row = t => `<div class="vg-pick ${t.status === 'done' ? 'done' : ''}">${t.gone ? '<span class="box gone" aria-hidden="true"></span>' : `<button class="box" data-act="${t.status === 'done' ? 'taskUndo' : 'taskDone'}" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を${t.status === 'done' ? '未完了に戻す' : '完了にする'}">${t.status === 'done' ? CHECK : ''}</button>`}<span class="t">${esc(t.title)}</span><button class="vg-x" data-act="valoToggle" data-arg="${esc(t.id)}" aria-label="${esc(t.title)}を条件から外す">${lu('x', 14)}</button></div>`;
     return `<div class="sheet"><div class="card vg-sheet"><h3>${ICON.pad} VALO の条件</h3>
       <div class="vg-state ${g.state}">${lu(g.state === 'open' ? 'lock-open' : 'lock', 16)}${VALO_TX[g.state]}${g.need ? `<b>${g.done}/${g.need}</b>` : ''}${info('今日の必須タスクがぜんぶ完了で解禁。未完了に戻すとロック。ロック中にPCで起動すると、警告して記録する')}</div>
       <div class="eyebrow" style="margin-top:12px">今日の必須タスク</div>
-      ${g.list.length ? g.list.map(row).join('') : '<div class="muted" style="font-size:13px;margin-top:4px">なし</div>'}
-      <div class="eyebrow" style="margin-top:16px">追加</div>
-      <div class="pick-list" style="margin-top:8px">${cands.length ? cands.map(t => `<button data-act="valoToggle" data-arg="${esc(t.id)}">${lu('plus', 12)}${esc(t.title)}</button>`).join('') : '<span class="muted" style="font-size:13px">やることなし</span>'}</div>
+      ${valoPickHTML(d)}
       ${g.hits.length ? `<div class="eyebrow" style="margin-top:16px">ロック中の起動</div><div class="vg-hitlist">${g.hits.map(h => `<span>${hm(h.at)}</span>`).join('')}</div>` : ''}
       <div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn primary" data-act="closeSheet">閉じる</button></div></div></div>`;
   }

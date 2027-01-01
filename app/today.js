@@ -56,10 +56,8 @@ async function modeSuggestion(d, mode, manual) {
 function todayView() {
   const d = today(); const day = getDay(d); const mode = day.mode;
   const mk = monthKey(d); const age = moonAge(new Date());
-  const gm = S.pc[d] ? pcGame(d) : null;
-  const gameSub = gm != null ? `<button class="gamechip ichip" data-tip="${esc(gameTip(d))}" aria-label="${esc(gameTip(d))}">${ICON.pad}<b class="mono">${fmtMin(gm)}</b></button>` : '';
   const blank = S.pc[d] ? pcBlank(d) : 0;
-  const sub = `<button class="gamechip ichip" data-tip="今月 ${monthWroteCount(mk)} 日書いた" aria-label="今月 ${monthWroteCount(mk)} 日書いた">${ICON.pen}<b class="mono">${monthWroteCount(mk)}</b></button>${gameSub}${blank ? `<button class="gamechip ichip" data-tip="空白時間 ${fmtMin(blank)}" aria-label="空白時間 ${fmtMin(blank)}">${ICON.wave}<b class="mono">${fmtMin(blank)}</b></button>` : ''}<button class="gamechip ichip" data-tip="${esc(moonName(age))}" aria-label="${esc(moonName(age))}">${moonSVG(age, 14)}</button>`;
+  const sub = `<button class="gamechip ichip" data-tip="今月 ${monthWroteCount(mk)} 日書いた" aria-label="今月 ${monthWroteCount(mk)} 日書いた">${ICON.pen}<b class="mono">${monthWroteCount(mk)}</b></button>${blank ? `<button class="gamechip ichip" data-tip="空白時間 ${fmtMin(blank)}" aria-label="空白時間 ${fmtMin(blank)}">${ICON.wave}<b class="mono">${fmtMin(blank)}</b></button>` : ''}<button class="gamechip ichip" data-tip="${esc(moonName(age))}" aria-label="${esc(moonName(age))}">${moonSVG(age, 14)}</button>`;
   const ns = nightState(d);
   const actions = ns === 'done'
     ? `<button class="night-btn done" data-act="openNight" aria-label="夜モード（締め済み。押すと直せる）">${lu('check', 16)}締め済み</button>`
@@ -67,8 +65,8 @@ function todayView() {
     : `<button class="night-btn ${ns}" data-act="openNight" aria-label="夜モード（未完了${ns === 'over' ? '・寝る時刻を過ぎた' : ''}）">${lu('moon', 16)}夜モード<span class="nb-st">未完了</span></button>`;
   let h = headerHTML(dayLabel(d), sub, actions);
   h += yesterdayNightHTML();
-  h += todayHeroHTML(d);
   h += alldayHTML(d);
+  h += todayHeroHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
   h += valoChipHTML(d);
@@ -88,8 +86,9 @@ function nightState(d) {
 // 朝（6〜12時）に、記録か体調がある昨日を締めていなければ、その日付
 const yesterdayUnclosed = () => { const y = addDays(today(), -1), hr = new Date().getHours(); const yd = getDay(y); return hr >= 6 && hr < 12 && !(yd.close && yd.close.done) && ((yd.entries || []).length || yd.mode) ? y : null; };
 const yesterdayNightHTML = () => { const yu = yesterdayUnclosed(); return yu ? `<button class="nb-yest" data-act="nightFor" data-arg="${yu}">${lu('moon', 16)}<span>昨日の夜モード<b>未完了</b></span><span class="nb-go">締める${lu('chevron-right', 14)}</span></button>` : ''; };
-// ── 今日の輪（2027-01-02）：起床から寝る時刻までのうち、どこまで来たか。真ん中に今の時刻と就寝までの残り
-// 右に大きい数字（記録・完了・ゲーム）、下に起床から今までの時間の帯（予定・ゲーム・それ以外）。CSS の頭は dh-
+// ── 今日の輪（2027-01-02 作り直し）：起床から寝る時刻までのうち、どこまで来たか。色で今日の状態を見せる
+// 上：輪（真ん中に今の時刻と就寝までの残り）＋起床から今までの時間の使い方（ゲーム・予定・それ以外）
+// 下：今日完了したタスクの一覧・ひとことメモ（メモ画面の「ひとこと」と同じ置き場）。CSS の頭は dh-
 function dayMix(d, from, to) { // 起床から今までを1分ずつ：ゲーム＞予定＞それ以外
   const timed = effEvents(d).filter(x => !x.allDay && !x.canceled && !isBedEv(x)).map(x => [x.start, x.endedAt || x.end]);
   const games = gameSessions(d).map(g => [g.from, g.to]);
@@ -97,33 +96,60 @@ function dayMix(d, from, to) { // 起床から今までを1分ずつ：ゲーム
   for (let t = from; t < to; t += 6e4) { const inn = ([a, b]) => a <= t && t < b; if (games.some(inn)) m.gm++; else if (timed.some(inn)) m.ev++; else m.etc++; }
   return m;
 }
+// 輪の状態：締め済み＞就寝時刻超過＞夜モードの時間＞体調まだ＞VALO 解禁＞ふつう
+function heroState(d) {
+  const ns = nightState(d);
+  if (ns === 'done') return { k: 'done', label: '締め済み', act: 'openNight' };
+  if (ns === 'over') return { k: 'over', label: '夜モード 未完了', act: 'openNight' };
+  if (ns === 'due') return { k: 'due', label: '夜モード 未完了', act: 'openNight' };
+  if (!getDay(d).mode) return { k: 'wake', label: '体調 未選択', act: 'heroMode' };
+  const g = valoGate(d);
+  if (g.state === 'open') return { k: 'valo', label: 'VALO 解禁', act: 'valoOpen' };
+  return { k: 'day', label: g.need ? `VALO ${g.done}/${g.need}` : '', act: g.need ? 'valoOpen' : '' };
+}
+const doneToday = d => Object.values(S.tasks).filter(t => t.status === 'done' && t.doneAt && logicalDate(t.doneAt) === d).sort((a, b) => a.doneAt - b.doneAt);
+const memosToday = d => Object.values(S.memos).filter(m => m.createdAt && logicalDate(m.createdAt) === d).sort((a, b) => a.createdAt - b.createdAt);
 function todayHeroHTML(d) {
   const now = Date.now(); const day = getDay(d); const wake = wakeAt(d); const closed = closedAt(d);
   const bt = day.bedtime;
-  const bed = closed || slotDate(d, bt && bt.time ? bt.time : bedSetting()).getTime();
+  const bedPlan = slotDate(d, bt && bt.time ? bt.time : bedSetting()).getTime();
+  const bed = closed || bedPlan;
   const from = wake || dayStart(d).getTime();
-  const frac = Math.max(0, Math.min(1, (now - from) / Math.max(6e4, bed - from)));
+  const st = heroState(d);
+  const frac = st.k === 'wake' && !wake ? 0 : Math.max(0, Math.min(1, (now - from) / Math.max(6e4, bed - from)));
   const R = 46, C = 2 * Math.PI * R, ang = frac * 2 * Math.PI - Math.PI / 2;
   const left = bed - now;
   const hmm = ms => { const m = Math.round(ms / 6e4); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
-  const sub = closed ? '締め済み' : left >= 0 ? `就寝まで ${hmm(left)}` : `就寝時刻超過 ${hmm(-left)}`;
-  const ring = `<svg class="dh-ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dh-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8ec5ff"/></linearGradient></defs>
-    <circle cx="60" cy="60" r="${R}" class="dh-track"/><circle cx="60" cy="60" r="${R}" class="dh-arc${left < 0 && !closed ? ' over' : ''}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 60 60)"/>
+  const sub = closed ? `就寝 ${hm(closed)}` : left >= 0 ? `就寝まで ${hmm(left)}` : `超過 ${hmm(-left)}`;
+  const ring = `<svg class="dh-ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dh-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="dh-s0"/><stop offset="1" class="dh-s1"/></linearGradient></defs>
+    <circle cx="60" cy="60" r="${R}" class="dh-track"/><circle cx="60" cy="60" r="${R}" class="dh-arc" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 60 60)"/>
     ${frac > 0.01 ? `<circle cx="${(60 + R * Math.cos(ang)).toFixed(1)}" cy="${(60 + R * Math.sin(ang)).toFixed(1)}" r="4.5" class="dh-dot"/>` : ''}</svg>`;
-  const doneN = Object.values(S.tasks).filter(t => t.status === 'done' && t.doneAt && logicalDate(t.doneAt) === d).length;
-  const gm = S.pc[d] ? pcGame(d) : null;
-  const stat = (v, u, l) => `<div class="dh-st"><b>${v}<small>${u}</small></b><span>${l}</span></div>`;
+  const pill = st.label ? (st.act ? `<button class="dh-pill" data-act="${st.act}">${esc(st.label)}</button>` : `<span class="dh-pill">${esc(st.label)}</span>`) : '';
+  // 起床から今まで（締めたらそこまで）
   const mix = dayMix(d, from, Math.min(now, closed || now));
   const tot = mix.ev + mix.gm + mix.etc;
   const seg = (k, v) => v ? `<i class="dh-${k}" style="flex:${v}"></i>` : '';
-  const leg = (k, l, v) => `<span class="dh-lg"><i class="dh-${k}"></i>${l}<b>${v ? fmtMin(v) : '0分'}</b></span>`;
-  return `<section class="dh" aria-label="今日の進み具合">
-    <div class="dh-top"><div class="dh-dial">${ring}<div class="dh-c"><b class="dh-now">${hm(now)}</b><span>${sub}</span></div></div>
-      <div class="dh-stats">${stat((day.entries || []).length, '', '記録')}${stat(doneN, '', '完了')}${stat(gm == null ? '—' : Math.round(gm), gm == null ? '' : '分', 'ゲーム')}</div></div>
-    ${tot ? `<div class="dh-bar" role="img" aria-label="起床から今まで：予定 ${fmtMin(mix.ev)}・ゲーム ${fmtMin(mix.gm)}・それ以外 ${fmtMin(mix.etc)}">${seg('ev', mix.ev)}${seg('gm', mix.gm)}${seg('etc', mix.etc)}</div>
-    <div class="dh-legend">${leg('ev', '予定', mix.ev)}${leg('gm', 'ゲーム', mix.gm)}${leg('etc', 'それ以外', mix.etc)}</div>` : ''}
+  const row = (k, l, v, tip) => `<div class="dh-row"${tip ? ` data-tip="${esc(tip)}"` : ''}><i class="dh-${k}"></i><span>${l}</span><b>${v ? fmtMin(v) : '0分'}</b></div>`;
+  const gmTip = S.pc[d] ? gameTip(d) : '';
+  const span = `<div class="dh-span"><span>起床 <b>${wake ? hm(wake) : '—'}</b></span><span>${closed ? '就寝' : '就寝予定'} <b>${hm(bed)}</b></span></div>`;
+  const use = tot ? `<div class="dh-bar" role="img" aria-label="起床から今まで：ゲーム ${fmtMin(mix.gm)}・予定 ${fmtMin(mix.ev)}・それ以外 ${fmtMin(mix.etc)}">${seg('gm', mix.gm)}${seg('ev', mix.ev)}${seg('etc', mix.etc)}</div>
+      ${row('gm', 'ゲーム', mix.gm, gmTip)}${row('ev', '予定', mix.ev)}${row('etc', 'それ以外', mix.etc)}` : `<div class="dh-empty">起床の記録なし</div>`;
+  // 完了したタスク
+  const done = doneToday(d);
+  const doneHTML = `<div class="dh-sec"><div class="dh-h"><span>完了</span><b>${done.length}</b></div>${done.length ? `<ul class="dh-done">${done.map(t => `<li><span class="dh-ck">${lu('check', 12)}</span><span class="t">${esc(t.title)}</span><time>${hm(t.doneAt)}</time></li>`).join('')}</ul>` : '<div class="dh-empty">なし</div>'}</div>`;
+  // ひとことメモ
+  const ms = memosToday(d);
+  const memoHTML = `<div class="dh-sec"><div class="dh-h"><span>メモ</span>${ms.length ? `<b>${ms.length}</b>` : ''}${info('メモ画面の「ひとこと」に入る')}</div>
+    ${ms.length ? `<ul class="dh-memo">${ms.map(m => `<li><time>${hm(m.createdAt)}</time><span class="t">${esc(m.text)}</span></li>`).join('')}</ul>` : ''}
+    <div class="dh-in"><input class="field" id="dh-memo" data-draft placeholder="ひとこと" value="${esc(draft('dh-memo'))}" data-enter="heroMemo" aria-label="ひとことメモ"><button class="iconbtn" data-act="heroMemo" aria-label="メモを追加">${lu('plus', 18)}</button></div></div>`;
+  return `<section class="dh st-${st.k}" aria-label="今日の進み具合">
+    <div class="dh-top"><div class="dh-dial">${ring}<div class="dh-c"><b class="dh-now">${hm(now)}</b><span>${sub}</span></div>${pill}</div>
+      <div class="dh-use">${span}${use}</div></div>
+    <div class="dh-low">${doneHTML}${memoHTML}</div>
   </section>`;
 }
+A.heroMemo = () => { const text = String(S.drafts['dh-memo'] || '').trim(); if (!text) { shake($('#dh-memo')); return; } const id = uid(); const m = { id, text, createdAt: Date.now() }; S.drafts['dh-memo'] = ''; S.memos[id] = m; haptic(); render(); putDoc('memos/' + id, m); setTimeout(() => { const el = $('#dh-memo'); if (el) el.focus(); }, 30); };
+A.heroMode = () => { const el = document.querySelector('.modes'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); shake(el); } };
 // 自分との約束：体調ボタンの下に細いピルを1行（案A・2026-11-27b）。タップ1回で半分、2回でふつう、3回で戻す
 // ふだんは名前だけ。半分地点は、押して半分になった瞬間だけ小さな吹き出しで出す（S.ykFlash）
 const YK_FLASH_MS = 1800;

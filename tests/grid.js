@@ -71,10 +71,10 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('これからの空いたますに＋（予定のある時・過ぎた時には出さない）', G.add19 && !G.add17 && !G.add12, JSON.stringify([G.add19, G.add17, G.add12]));
   ok('寝る時刻の行', /2:30\s*寝る時刻/.test(G.bed), G.bed);
   // 今日の輪（dh-）：大きい数字と、起床から今までの時間の帯（ゲーム＞予定＞それ以外）
-  const DH = await p.evaluate(() => { const s = document.querySelector('.dh'); return s ? { now: s.querySelector('.dh-now').textContent, sub: s.querySelector('.dh-c span').textContent, st: [...s.querySelectorAll('.dh-st')].map(x => x.innerText.replace(/\s+/g, '')), leg: [...s.querySelectorAll('.dh-lg')].map(x => x.innerText.replace(/\s+/g, '')), segs: s.querySelectorAll('.dh-bar i').length, off: +s.querySelector('.dh-arc').getAttribute('stroke-dashoffset') } : null; });
+  const DH = await p.evaluate(() => { const s = document.querySelector('.dh'); return s ? { now: s.querySelector('.dh-now').textContent, sub: s.querySelector('.dh-c span').textContent, st: [...s.querySelectorAll('.dh-st')].map(x => x.innerText.replace(/\s+/g, '')), leg: [...s.querySelectorAll('.dh-row')].map(x => x.innerText.replace(/\s+/g, '')), segs: s.querySelectorAll('.dh-bar i').length, off: +s.querySelector('.dh-arc').getAttribute('stroke-dashoffset') } : null; });
   ok('今日の輪：今の時刻と就寝までの残り', DH && DH.now === '15:20' && DH.sub === '就寝まで 11:10', JSON.stringify(DH));
-  ok('今日の輪：記録4・完了0・ゲーム125分', DH && DH.st.join(',') === '4記録,0完了,125分ゲーム', DH && DH.st.join(','));
-  ok('時間の帯：予定30分（ゲームと重なる分はゲーム）・ゲーム2時間5分・それ以外', DH && DH.segs === 3 && DH.leg[0] === '予定30分' && DH.leg[1] === 'ゲーム2時間5分' && /^それ以外\d/.test(DH.leg[2]), DH && DH.leg.join(','));
+  ok('今日の輪：大きい数字の並びはなくした（使い方の行と重なるので）', DH && !DH.st.length, DH && DH.st.join(','));
+  ok('時間の使い方：ゲーム2時間5分・予定30分（ゲームと重なる分はゲーム）・それ以外', DH && DH.segs === 3 && DH.leg[0] === 'ゲーム2時間5分' && DH.leg[1] === '予定30分' && /^それ以外\d/.test(DH.leg[2]), DH && DH.leg.join(','));
   ok('輪は起床から寝る時刻までの進み具合（3割ほど）', DH && DH.off > 180 && DH.off < 220, DH && DH.off);
   await p.click('ul.hg .hg-en button.more'); await p.waitForTimeout(300);
   ok('記録の「…」で操作が出る', !!(await p.$('ul.hg .en-menu')));

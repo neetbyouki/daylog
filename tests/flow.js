@@ -81,7 +81,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('札は帯の右下（帯の中）', c1.bottom <= b1.bottom + 1 && c1.top >= b1.top && c2.bottom <= b2.bottom + 1, JSON.stringify({ c1, b1, c2, b2 }));
   ok('ゲームではないもの（壁紙）は出さない', !gm.chips.some(c => /wallpaper/i.test(c.t)));
   ok('今日の流れの予定はドラッグで動かせない', await p.evaluate(() => !document.querySelector('ul.flow [data-drag], ul.flow .rz, ul.flow .can-drag')));
-  ok('今日のゲームの合計は壁紙を数えない（2時間5分）', (await p.evaluate(() => document.querySelector('.top').innerText)).includes('2時間5分'), await p.evaluate(() => document.querySelector('.top').innerText.replace(/\n/g, ' ')));
+  ok('今日のゲームの合計は壁紙を数えない（今日の輪で2時間5分）', (await p.evaluate(() => (document.querySelector('.dh-row') || {}).innerText || '')).replace(/\s+/g, '') === 'ゲーム2時間5分', await p.evaluate(() => ((document.querySelector('.dh-row') || {}).innerText || '').replace(/\n/g, ' ')));
   await p.click('[data-act="go"][data-arg="cal"]'); await p.waitForTimeout(800);
   const wg = await p.evaluate(() => [...document.querySelectorAll('.wk-col.is-today .wk-game')].map(e => e.dataset.tip));
   ok('カレンダーの週の画面にも、ゲームの時間の細い帯', wg.length === 2 && /Valorant\n11:05〜12:20（1時間15分）/.test(wg[0]) && /13:30〜14:20/.test(wg[1]), JSON.stringify(wg));
