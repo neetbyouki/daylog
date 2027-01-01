@@ -32,6 +32,7 @@ let saved = null; let fail = 0; const ok = (c, m) => { console.log((c ? 'OK  ' :
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ timezoneId: 'Asia/Tokyo', viewport: { width: 420, height: 900 } });
+  await ctx.addInitScript(() => { try { if (localStorage.getItem('daylog-flow-grid') === null) localStorage.setItem('daylog-flow-grid', '0'); } catch (_) {} }); // テストはふつうの流れで見る（1時間1ますは grid.js）
   const p = await ctx.newPage(); const perr = []; p.on('pageerror', e => perr.push(e.message));
   await p.exposeFunction('__sql', q => { const m = q.match(/^select api_daylog\.call\((\$d[a-z0-9]+\$)([\s\S]*)\1::jsonb\) as r$/); if (!m) throw new Error('bad shape'); return wrap([{ r: api(JSON.parse(m[2])) }]); });
   await p.exposeFunction('__save', o => { saved = o; return true; });

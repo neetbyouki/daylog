@@ -27,6 +27,7 @@ async function open(b, { time, seed, vw = 420, vh = 1100 }) {
     throw new Error('daylog_api: unknown action ' + req.a);
   }
   const ctx = await b.newContext({ timezoneId: 'Asia/Tokyo', viewport: { width: vw, height: vh } });
+  await ctx.addInitScript(() => { try { if (localStorage.getItem('daylog-flow-grid') === null) localStorage.setItem('daylog-flow-grid', '0'); } catch (_) {} }); // テストはふつうの流れで見る（1時間1ますは grid.js）
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.clock.setFixedTime(new Date(time));
   await p.exposeFunction('__sql', q => { const m = q.match(/^select api_daylog\.call\((\$d[a-z0-9]+\$)([\s\S]*)\1::jsonb\) as r$/); return wrap([{ r: api(JSON.parse(m[2])) }]); });

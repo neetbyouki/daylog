@@ -181,3 +181,70 @@ h2.sec .r{gap:4px}
 .skybox{background:radial-gradient(120% 90% at 50% 40%,#0b1430 0%,#000 78%);border-color:var(--line)}
 .rise{background:radial-gradient(120% 100% at 50% 100%,#0d1a3d 0%,#000 75%)}
 .ne-body:focus-visible{outline:none}
+
+
+/* ── ガラス（2027-01-02）：参考（黒の上のすりガラス・白の選択・大きい数字・輪と帯のグラフ）に合わせて格上げ
+   ・面：すりガラス（上から下へ薄くなる白の重ね＋細い縁＋上辺のハイライト＋深い影）。角は 24（カード）／16（行・中の部品）／丸（ボタン）
+   ・選択：白く塗った丸＋黒い文字（体調・切りかえ・下のナビ・チェック）。主なボタンも白。青は「いま」とリンクと今日の輪だけ
+   ・背景：ほぼ黒に、上からごく薄い光。文字は白と灰2段。日付と大きい数字は詰めた太めの字 */
+:root{--ink:#050506;--sky:#0b0b0d;--panel:#111113;--panel-2:#19191c;--line:#1e1e22;--line-2:#2b2b31;--fg:#f5f5f7;--fg-2:#a0a0a8;--fg-3:#67676f;
+  --g-bg:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.022));--g-bd:rgba(255,255,255,.08);--g-hi:inset 0 1px 0 rgba(255,255,255,.07);--g-sh:0 24px 48px -24px rgba(0,0,0,.9);
+  --sel:#f5f5f7;--on-sel:#0a0a0b;--r:24px;--glass:rgba(22,22,25,.72);--glass-line:rgba(255,255,255,.09)}
+body{background:#050506 radial-gradient(140% 70% at 50% -20%,rgba(255,255,255,.075),transparent 62%) fixed}
+.top h1{font-weight:600;font-size:34px;letter-spacing:-.025em}
+h2.sec{font-size:13px;color:var(--fg-2)}
+
+/* 面：すりガラス */
+.card:not(.goals):not(.clcard),.task,.memo,.tile,.chart,.stats,.wk,.mo,.taskadd{background:var(--g-bg);border:1px solid var(--g-bd);box-shadow:var(--g-hi),var(--g-sh)}
+.card:not(.goals):not(.clcard){border-radius:24px}
+.task,.memo,.taskadd,.tile{border-radius:16px}
+.empty{background:rgba(255,255,255,.02);border:1px dashed var(--g-bd);border-radius:16px}
+.overlay{background:rgba(3,3,4,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+.sheet .card{background:linear-gradient(180deg,rgba(34,34,38,.9),rgba(20,20,23,.92));border:1px solid var(--g-bd);box-shadow:var(--g-hi),0 40px 80px -24px rgba(0,0,0,.95);border-radius:24px}
+.field{background:rgba(255,255,255,.035);border:1px solid var(--g-bd);border-radius:12px}
+.field:focus{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.05)}
+
+/* 選択：白く塗った丸＋黒い文字 */
+.modes{background:rgba(255,255,255,.035);border:1px solid var(--g-bd);box-shadow:var(--g-hi)}
+.mode[aria-pressed="true"]{background:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 8px 24px -10px rgba(255,255,255,.45)}
+.mode::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--c);vertical-align:2px;opacity:.9}
+.wseg,.seg,.mtabs{background:rgba(255,255,255,.035);border-color:var(--g-bd)}
+.wseg button[aria-pressed="true"],.seg button[aria-pressed="true"],.mtabs button[aria-selected="true"],.mtabs button[aria-pressed="true"]{background:var(--sel);color:var(--on-sel);font-weight:600}
+.icon-btn{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
+.icon-btn[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
+.check:not(.gold).on{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
+.toggle[aria-pressed="true"]{border-color:rgba(255,255,255,.3);color:var(--fg);background:rgba(255,255,255,.1)}
+
+/* ボタン：主なものは白 */
+.btn{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
+.btn.primary{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 10px 28px -12px rgba(255,255,255,.5)}
+.btn.ghost{background:transparent;border-color:transparent}
+.nfab{background:var(--sel);color:var(--on-sel);box-shadow:0 12px 32px -10px rgba(255,255,255,.45),0 0 0 6px rgba(255,255,255,.04)}
+.night-btn{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
+
+/* 下のナビ：ガラスのドック。今いる画面は白い丸 */
+.nav{background:rgba(18,18,21,.72);border-color:var(--glass-line);box-shadow:var(--g-hi),0 24px 48px -16px rgba(0,0,0,.9)}
+.nav button[aria-current="page"] .gi{background:var(--sel);color:var(--on-sel)}
+.composer .in{background:rgba(22,22,25,.78);border-color:var(--glass-line);box-shadow:var(--g-hi),0 20px 44px -16px rgba(0,0,0,.9)}
+.composer .btn.primary{box-shadow:none}
+
+/* チップ（約束・VALO・終日の予定）もガラス */
+.yk-b,.vg-chip,.ad{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
+
+/* 1時間1ます：細い線の表。今の時はガラスで浮かせ、予定は色がにじむ帯、左端の帯は光る */
+.hg{border-top-color:rgba(255,255,255,.05)}
+.hg-h{border-bottom-color:rgba(255,255,255,.05)}
+.hg-h.past .hg-cell{background:transparent;opacity:.78}
+.hg-h.cur{position:relative}
+.hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px;margin:4px 0}
+.hg-bar{background:rgba(255,255,255,.05)}
+.hg-bar i{box-shadow:0 0 10px var(--c,#8ec5ff)}
+.hg-bar i.gm{box-shadow:0 0 10px rgba(244,132,95,.6)}.hg-bar i.sl{box-shadow:none}
+.hg-ev{background:linear-gradient(90deg,color-mix(in oklab,var(--c) 24%,transparent),color-mix(in oklab,var(--c) 6%,transparent));border:1px solid color-mix(in oklab,var(--c) 30%,transparent);border-radius:12px}
+.hg-h > time{font-weight:500}
+/* 点数（1〜5）とスイッチも白の選択に */
+.scale button{background:rgba(255,255,255,.035);border-color:var(--g-bd)}
+.scale button[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 8px 24px -10px color-mix(in oklab,var(--c) 70%,transparent)}
+.switch{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
+.switch[aria-checked="true"]{background:var(--sel);border-color:var(--sel)}
+.switch[aria-checked="true"]::after{background:var(--on-sel)}

@@ -48,9 +48,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === 'claude.test') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGE }); return r.abort(); });
   const R = []; const ok = (n, c, x = '') => R.push([c ? 'OK ' : 'NG ', n, x]);
   await p.goto('https://claude.test/'); await p.waitForTimeout(2500);
-  ok('切りかえボタンがある（最初はふつうの流れ）', !!(await p.$('ul.flow')) && (await p.getAttribute('[data-act="flowGrid"]', 'aria-pressed')) === 'false');
-  await p.click('[data-act="flowGrid"]'); await p.waitForTimeout(400);
-  ok('押すと1時間1ますになる', !!(await p.$('ul.hg')) && !(await p.$('ul.flow')) && await p.evaluate(() => localStorage.getItem('daylog-flow-grid') === '1'));
+  ok('最初の表示は1時間1ます', !!(await p.$('ul.hg')) && !(await p.$('ul.flow')) && (await p.getAttribute('[data-act="flowGrid"]', 'aria-pressed')) === 'true');
   const G = await p.evaluate(() => {
     const rows = [...document.querySelectorAll('ul.hg > li')];
     const row = h => rows.find(li => li.querySelector(':scope > time').textContent === String(h));
@@ -72,12 +70,20 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('過ぎた時は薄く', G.past);
   ok('これからの空いたますに＋（予定のある時・過ぎた時には出さない）', G.add19 && !G.add17 && !G.add12, JSON.stringify([G.add19, G.add17, G.add12]));
   ok('寝る時刻の行', /2:30\s*寝る時刻/.test(G.bed), G.bed);
+  // 今日の輪（dh-）：大きい数字と、起床から今までの時間の帯（ゲーム＞予定＞それ以外）
+  const DH = await p.evaluate(() => { const s = document.querySelector('.dh'); return s ? { now: s.querySelector('.dh-now').textContent, sub: s.querySelector('.dh-c span').textContent, st: [...s.querySelectorAll('.dh-st')].map(x => x.innerText.replace(/\s+/g, '')), leg: [...s.querySelectorAll('.dh-lg')].map(x => x.innerText.replace(/\s+/g, '')), segs: s.querySelectorAll('.dh-bar i').length, off: +s.querySelector('.dh-arc').getAttribute('stroke-dashoffset') } : null; });
+  ok('今日の輪：今の時刻と就寝までの残り', DH && DH.now === '15:20' && DH.sub === '就寝まで 11:10', JSON.stringify(DH));
+  ok('今日の輪：記録4・完了0・ゲーム125分', DH && DH.st.join(',') === '4記録,0完了,125分ゲーム', DH && DH.st.join(','));
+  ok('時間の帯：予定30分（ゲームと重なる分はゲーム）・ゲーム2時間5分・それ以外', DH && DH.segs === 3 && DH.leg[0] === '予定30分' && DH.leg[1] === 'ゲーム2時間5分' && /^それ以外\d/.test(DH.leg[2]), DH && DH.leg.join(','));
+  ok('輪は起床から寝る時刻までの進み具合（3割ほど）', DH && DH.off > 180 && DH.off < 220, DH && DH.off);
   await p.click('ul.hg .hg-en button.more'); await p.waitForTimeout(300);
   ok('記録の「…」で操作が出る', !!(await p.$('ul.hg .en-menu')));
   await p.reload(); await p.waitForTimeout(2500);
   ok('開き直しても1時間1ますのまま', !!(await p.$('ul.hg')));
   await p.click('[data-act="flowGrid"]'); await p.waitForTimeout(400);
-  ok('もう一度押すとふつうの流れ', !!(await p.$('ul.flow')) && !(await p.$('ul.hg')));
+  ok('押すとふつうの流れ（端末が覚える）', !!(await p.$('ul.flow')) && !(await p.$('ul.hg')) && await p.evaluate(() => localStorage.getItem('daylog-flow-grid') === '0'));
+  await p.reload(); await p.waitForTimeout(2500);
+  ok('開き直してもふつうの流れのまま', !!(await p.$('ul.flow')));
   ok('画面のエラーなし', !errs.length, errs.join(' / '));
   for (const [s, n, x] of R) console.log(s, n, x ? '— ' + x : '');
   await b.close();

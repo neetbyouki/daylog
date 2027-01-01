@@ -62,6 +62,7 @@ function todayView() {
   const sub = `<button class="gamechip ichip" data-tip="今月 ${monthWroteCount(mk)} 日書いた" aria-label="今月 ${monthWroteCount(mk)} 日書いた">${ICON.pen}<b class="mono">${monthWroteCount(mk)}</b></button>${gameSub}${blank ? `<button class="gamechip ichip" data-tip="空白時間 ${fmtMin(blank)}" aria-label="空白時間 ${fmtMin(blank)}">${ICON.wave}<b class="mono">${fmtMin(blank)}</b></button>` : ''}<button class="gamechip ichip" data-tip="${esc(moonName(age))}" aria-label="${esc(moonName(age))}">${moonSVG(age, 14)}</button>`;
   const actions = `<button class="night-btn" data-act="openNight">${lu('moon', 16)}夜モード</button>`;
   let h = headerHTML(dayLabel(d), sub, actions);
+  h += todayHeroHTML(d);
   h += alldayHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
@@ -71,6 +72,42 @@ function todayView() {
   // PCで広く開いたとき：右にタスクを並べる（今日の流れを見ながら、タスクを足す・終える）
   if (todayWide()) return `<div class="t2-grid"><div class="t2-main">${h}</div><aside class="t2-side" aria-label="タスク">${tasksView({ side: true })}</aside></div>`;
   return h;
+}
+// ── 今日の輪（2027-01-02）：起床から寝る時刻までのうち、どこまで来たか。真ん中に今の時刻と就寝までの残り
+// 右に大きい数字（記録・完了・ゲーム）、下に起床から今までの時間の帯（予定・ゲーム・それ以外）。CSS の頭は dh-
+function dayMix(d, from, to) { // 起床から今までを1分ずつ：ゲーム＞予定＞それ以外
+  const timed = effEvents(d).filter(x => !x.allDay && !x.canceled && !isBedEv(x)).map(x => [x.start, x.endedAt || x.end]);
+  const games = gameSessions(d).map(g => [g.from, g.to]);
+  const m = { ev: 0, gm: 0, etc: 0 };
+  for (let t = from; t < to; t += 6e4) { const inn = ([a, b]) => a <= t && t < b; if (games.some(inn)) m.gm++; else if (timed.some(inn)) m.ev++; else m.etc++; }
+  return m;
+}
+function todayHeroHTML(d) {
+  const now = Date.now(); const day = getDay(d); const wake = wakeAt(d); const closed = closedAt(d);
+  const bt = day.bedtime;
+  const bed = closed || slotDate(d, bt && bt.time ? bt.time : bedSetting()).getTime();
+  const from = wake || dayStart(d).getTime();
+  const frac = Math.max(0, Math.min(1, (now - from) / Math.max(6e4, bed - from)));
+  const R = 46, C = 2 * Math.PI * R, ang = frac * 2 * Math.PI - Math.PI / 2;
+  const left = bed - now;
+  const hmm = ms => { const m = Math.round(ms / 6e4); return `${Math.floor(m / 60)}:${pad(m % 60)}`; };
+  const sub = closed ? '締め済み' : left >= 0 ? `就寝まで ${hmm(left)}` : `就寝時刻超過 ${hmm(-left)}`;
+  const ring = `<svg class="dh-ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dh-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8ec5ff"/></linearGradient></defs>
+    <circle cx="60" cy="60" r="${R}" class="dh-track"/><circle cx="60" cy="60" r="${R}" class="dh-arc${left < 0 && !closed ? ' over' : ''}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 60 60)"/>
+    ${frac > 0.01 ? `<circle cx="${(60 + R * Math.cos(ang)).toFixed(1)}" cy="${(60 + R * Math.sin(ang)).toFixed(1)}" r="4.5" class="dh-dot"/>` : ''}</svg>`;
+  const doneN = Object.values(S.tasks).filter(t => t.status === 'done' && t.doneAt && logicalDate(t.doneAt) === d).length;
+  const gm = S.pc[d] ? pcGame(d) : null;
+  const stat = (v, u, l) => `<div class="dh-st"><b>${v}<small>${u}</small></b><span>${l}</span></div>`;
+  const mix = dayMix(d, from, Math.min(now, closed || now));
+  const tot = mix.ev + mix.gm + mix.etc;
+  const seg = (k, v) => v ? `<i class="dh-${k}" style="flex:${v}"></i>` : '';
+  const leg = (k, l, v) => `<span class="dh-lg"><i class="dh-${k}"></i>${l}<b>${v ? fmtMin(v) : '0分'}</b></span>`;
+  return `<section class="dh" aria-label="今日の進み具合">
+    <div class="dh-top"><div class="dh-dial">${ring}<div class="dh-c"><b class="dh-now">${hm(now)}</b><span>${sub}</span></div></div>
+      <div class="dh-stats">${stat((day.entries || []).length, '', '記録')}${stat(doneN, '', '完了')}${stat(gm == null ? '—' : Math.round(gm), gm == null ? '' : '分', 'ゲーム')}</div></div>
+    ${tot ? `<div class="dh-bar" role="img" aria-label="起床から今まで：予定 ${fmtMin(mix.ev)}・ゲーム ${fmtMin(mix.gm)}・それ以外 ${fmtMin(mix.etc)}">${seg('ev', mix.ev)}${seg('gm', mix.gm)}${seg('etc', mix.etc)}</div>
+    <div class="dh-legend">${leg('ev', '予定', mix.ev)}${leg('gm', 'ゲーム', mix.gm)}${leg('etc', 'それ以外', mix.etc)}</div>` : ''}
+  </section>`;
 }
 // 自分との約束：体調ボタンの下に細いピルを1行（案A・2026-11-27b）。タップ1回で半分、2回でふつう、3回で戻す
 // ふだんは名前だけ。半分地点は、押して半分になった瞬間だけ小さな吹き出しで出す（S.ykFlash）
@@ -306,9 +343,10 @@ function timelineHTML(d, o = {}) {
 // ・左端の細い帯：その1時間のうち、予定（カレンダーの色）・ゲーム（オレンジ）・睡眠（灰色）だった分を長さで塗る
 // ・中身：その1時間に始まった予定と、書いた記録（記録はふつうの流れと同じく押して直せる）。今の時刻は線
 // ・これからの空いたますは押すとその時刻で予定を作る。どちらで見るかは端末ごとに覚える（daylog-flow-grid）
+// ・2027-01-02 から最初の表示はこちら（ふつうの流れを選んだ端末は '0' を覚える）
 const FLOW_GRID_KEY = 'daylog-flow-grid';
-const flowGrid = () => { try { return localStorage.getItem(FLOW_GRID_KEY) === '1'; } catch (_) { return false; } };
-A.flowGrid = () => { try { if (flowGrid()) localStorage.removeItem(FLOW_GRID_KEY); else localStorage.setItem(FLOW_GRID_KEY, '1'); } catch (_) {} render(); };
+const flowGrid = () => { try { return localStorage.getItem(FLOW_GRID_KEY) !== '0'; } catch (_) { return true; } };
+A.flowGrid = () => { try { localStorage.setItem(FLOW_GRID_KEY, flowGrid() ? '0' : '1'); } catch (_) {} render(); };
 function hourGridHTML(d, c) {
   const H = 3600e3, now = Date.now(), isToday = d === today();
   const live = c.timed.filter(x => !x.canceled);
