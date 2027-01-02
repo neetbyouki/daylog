@@ -1,4 +1,5 @@
 // PC画面（desk/）：サイドバー・タブ・右クリック・コマンド検索・保存と復元・パネルの中の Daylog（?embed=画面）
+// Phase 2：パネルの分割（ボタン・右クリック・ドラッグで端へ）・境目の大きさ・パネルをまたぐ移動・ワークスペース・Phase 1 の保存からの引っ越し
 // desk/ は desk-src を組み立てたもの（cd desk-src && npm run build）。パネルの中身は作り物のページにして、シェルの動きだけを見る
 // 後半は本物の画面（claude.ai 版）を ?embed=tasks で iframe の中に開き、下のタブが消えて知らせが届くかを見る
 const { chromium } = require('playwright');
@@ -15,9 +16,10 @@ document.getElementById('go').onclick = () => parent.postMessage({ src: 'daylog'
 addEventListener('keydown', e => { if (e.ctrlKey && e.key !== 'Control' && e.key !== 'Shift') { e.preventDefault(); parent.postMessage({ src: 'daylog', type: 'key', key: e.key.length === 1 ? e.key.toLowerCase() : e.key, shift: e.shiftKey }, location.origin); } });
 </script>`;
 
-async function shell(b, { session = true, width = 1400 } = {}) {
+async function shell(b, { session = true, width = 1400, v1 = null } = {}) {
   const ctx = await b.newContext({ viewport: { width, height: 860 } });
   if (session) await ctx.addInitScript(() => { try { localStorage.setItem('sb-test-auth-token', '{}'); } catch (_) {} });
+  if (v1) await ctx.addInitScript(v => { try { if (!localStorage.getItem('daylog-desk-v2')) localStorage.setItem('daylog-desk-v1', v); } catch (_) {} }, JSON.stringify(v1));
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.hostname !== 'daylog.test') return r.abort();
@@ -31,7 +33,7 @@ async function shell(b, { session = true, width = 1400 } = {}) {
   await p.goto('https://daylog.test/daylog/desk/'); await p.waitForTimeout(600);
   return { ctx, p, errs };
 }
-const tabs = p => p.$$eval('.tab', els => els.map(e => (e.classList.contains('on') ? '*' : '') + (e.classList.contains('pinned') ? '^' : '') + e.title));
+const tabs = (p, sel = '.leaf') => p.$$eval(sel + ' .tab', els => els.map(e => (e.classList.contains('on') ? '*' : '') + (e.classList.contains('pinned') ? '^' : '') + e.title));
 const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().width));
 
 (async () => {
@@ -40,14 +42,14 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
   {
     const { ctx, p, errs } = await shell(b);
     check('最初は「今日」のタブが1つ', JSON.stringify(await tabs(p)) === '["*今日"]', await tabs(p));
-    check('パネルの中は ?embed=today', (await p.$eval('.panel iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=today');
+    check('パネルの中は ?embed=today', (await p.$eval('.frames iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=today');
     check('サイドバーの「今日」が選ばれている', (await p.$eval('.sb-row.on', e => e.textContent)).includes('今日'));
 
     await p.click('.sb nav .sb-row:has-text("タスク")'); await p.waitForTimeout(150);
     check('サイドバーで開くと新しいタブ', JSON.stringify(await tabs(p)) === '["今日","*タスク"]', await tabs(p));
     await p.click('.sb nav .sb-row:has-text("今日")'); await p.waitForTimeout(150);
     check('同じものは今あるタブに移る（増えない）', JSON.stringify(await tabs(p)) === '["*今日","タスク"]', await tabs(p));
-    check('切りかえてもパネルは作り直さない（2つとも生きている）', (await p.$$('.panel iframe')).length === 2);
+    check('切りかえてもパネルは作り直さない（2つとも生きている）', (await p.$$('.frames iframe')).length === 2);
     await p.click('.sb nav .sb-row:has-text("メモ")', { modifiers: ['Control'] }); await p.click('.sb nav .sb-row:has-text("メモ")', { modifiers: ['Control'] }); await p.waitForTimeout(150);
     check('Ctrl+クリックは新しいタブ（同じものを2つ開ける）', JSON.stringify(await tabs(p)) === '["今日","メモ","*メモ","タスク"]', await tabs(p));
 
@@ -74,8 +76,9 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     await p.keyboard.press('Escape');
 
     // パネルの中の Daylog からの知らせ
-    const shown = await p.$eval('.panel iframe:not([hidden])', x => x.getAttribute('src'));
+    const shown = await p.$eval('.frames iframe:not([hidden])', x => x.getAttribute('src'));
     const fr = p.frames().find(f => f.url().endsWith(shown.slice(2)));
+    check('古い版の Daylog が出てきても下のタブを消す（PC画面から消す）', await fr.evaluate(() => !!document.getElementById('desk-embed')));
     await fr.click('#go'); await p.waitForTimeout(150);
     check('中で画面が変わるとタブの名前も変わる', (await tabs(p)).some(t => t === '*設定'), await tabs(p));
     const w0 = await sideW(p);
@@ -114,6 +117,96 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     await p.screenshot({ path: 'desk.png' });
     await p.click('.sb-head .ib'); await p.waitForTimeout(150); await p.screenshot({ path: 'desk-compact.png' });
     check('ページのエラーなし', errs.length === 0, errs);
+    await ctx.close();
+  }
+
+  // ───── Phase 2：分割・ワークスペース ─────
+  {
+    const { ctx, p, errs } = await shell(b);
+    const leafIds = () => p.$$eval('.leaf', els => els.map(e => e.dataset.leaf));
+    const frameRects = () => p.$$eval('.frames iframe:not([hidden])', fs => fs.map(f => { const r = f.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), src: f.getAttribute('src') }; }));
+    await p.click('.sb nav .sb-row:has-text("タスク")'); await p.waitForTimeout(150);
+    const f0 = p.frames().find(f => f.url().endsWith('?embed=tasks'));
+    await f0.evaluate(() => { window.__mark = 1; });
+    await p.click('.leaf .tabs button[aria-label="右に分割"]'); await p.waitForTimeout(300);
+    check('右に分割でパネルが2つ', (await leafIds()).length === 2);
+    let fr = await frameRects();
+    check('2つのパネルの中身が左右に並ぶ', fr.length === 2 && fr[0].y === fr[1].y && Math.abs(fr[0].x - fr[1].x) > 300 && fr.every(r => r.src === '../?embed=tasks'), fr);
+    check('分割しても元の中身は読み直さない', await f0.evaluate(() => window.__mark === 1));
+    check('新しいパネルが選ばれる', (await p.$$eval('.leaf', els => els.map(e => e.classList.contains('focus')))).join() === 'false,true');
+
+    // 境目をつまんで大きさを変える
+    const g = await (await p.$('.gutter.h')).boundingBox();
+    await p.mouse.move(g.x + g.width / 2, g.y + 300); await p.mouse.down(); await p.mouse.move(g.x + 200, g.y + 300, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(150);
+    const fr2 = await frameRects();
+    check('境目をつまんで左右の大きさを変える', fr2[0].w > fr[0].w + 150 && fr2[1].w < fr[1].w - 150, { before: fr.map(r => r.w), after: fr2.map(r => r.w) });
+
+    // 右のパネルで今日を開き、左のパネルの端（下）へドラッグ → 左が上下に分かれる
+    await p.click('.sb nav .sb-row:has-text("今日")', { modifiers: ['Control'] }); await p.waitForTimeout(150);
+    check('選んでいるパネル（右）に開く', JSON.stringify(await tabs(p, `.leaf[data-leaf="${(await leafIds())[1]}"]`)) === '["タスク","*今日"]', await tabs(p, `.leaf[data-leaf="${(await leafIds())[1]}"]`));
+    const [L, R] = await leafIds();
+    await p.locator(`.leaf[data-leaf="${R}"] .tab:has-text("今日")`).dragTo(p.locator(`.leaf[data-leaf="${L}"] .pbody`), { targetPosition: { x: 200, y: 700 }, force: true }); await p.waitForTimeout(300);
+    check('タブをパネルの下の端に落とすと上下に分割', (await p.$$('.split.v')).length === 1 && (await leafIds()).length === 3, await leafIds());
+    fr = await frameRects();
+    check('見えている中身は3つ（上・下・右）', fr.length === 3, fr);
+
+    // 真ん中に落とすと、そのパネルへ移る。空になったパネルは閉じる
+    const ids3 = await leafIds();
+    const bottomLeaf = ids3[1];
+    await p.locator(`.leaf[data-leaf="${bottomLeaf}"] .tab`).first().dragTo(p.locator(`.leaf[data-leaf="${ids3[2]}"] .pbody`), { targetPosition: { x: 150, y: 300 }, force: true }); await p.waitForTimeout(300);
+    check('タブを真ん中に落とすと移り、空のパネルは閉じる', (await leafIds()).length === 2 && !(await p.$('.split.v')), await leafIds());
+
+    // タブの列に落として並べる（別のパネルへ）
+    const [A, B] = await leafIds();
+    await p.locator(`.leaf[data-leaf="${B}"] .tab:has-text("今日")`).dragTo(p.locator(`.leaf[data-leaf="${A}"] .tab`).first(), { targetPosition: { x: 4, y: 10 } }); await p.waitForTimeout(300);
+    check('別のパネルのタブの列に落とすと、その場所に入る（左は最初の今日・タスクの前）', JSON.stringify(await tabs(p, `.leaf[data-leaf="${A}"]`)) === '["*今日","今日","タスク"]' && JSON.stringify(await tabs(p, `.leaf[data-leaf="${B}"]`)) === '["*タスク"]', await tabs(p, `.leaf[data-leaf="${A}"]`));
+
+    // 下に分割（右クリック）・Ctrl+数字でパネルを選ぶ・パネルを閉じる
+    await p.click(`.leaf[data-leaf="${A}"] .tab:has-text("タスク")`, { button: 'right' }); await p.click('.menu button:has-text("下に分割")'); await p.waitForTimeout(300);
+    check('右クリックの「下に分割」', (await p.$$('.split.v')).length === 1 && (await leafIds()).length === 3);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('Control+1'); await p.waitForTimeout(150);
+    check('Ctrl+1 で1つ目のパネルを選ぶ', (await p.$$eval('.leaf', els => els.findIndex(e => e.classList.contains('focus')))) === 0);
+    await p.click(`.leaf >> nth=1 >> .tabs button[aria-label="パネルを閉じる"]`); await p.waitForTimeout(300);
+    check('パネルを閉じる（タブは閉じたタブに入る）', (await leafIds()).length === 2);
+
+    // ワークスペース
+    const layoutA = JSON.stringify(await frameRects());
+    await p.click('.sb-ws .sb-add'); await p.waitForTimeout(300);
+    check('新しいワークスペース（今日のタブ1つ）', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,ワークスペース 2' && JSON.stringify(await tabs(p)) === '["*今日"]' && (await leafIds()).length === 1);
+    await p.dblclick('.sb-ws .sb-row:has-text("ワークスペース 2")'); await p.fill('.sb-rename', '作業'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+    check('ダブルクリックで名前を変える', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,作業');
+    await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(300);
+    check('戻ると分割もそのまま', (await leafIds()).length === 2 && JSON.stringify(await frameRects()) === layoutA);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('Control+Alt+2'); await p.waitForTimeout(200);
+    check('Ctrl+Alt+2 で2つ目のワークスペース', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
+    await p.click('.sb-ws .sb-row:has-text("メイン")', { button: 'right' }); await p.click('.menu button:has-text("複製")'); await p.waitForTimeout(300);
+    check('ワークスペースの複製（分割も写す）', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン のコピー' && (await leafIds()).length === 2);
+    await p.click('.sb-ws .sb-row.cur', { button: 'right' }); await p.click('.menu button:has-text("削除")'); await p.waitForTimeout(300);
+    check('ワークスペースの削除', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,作業');
+
+    await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(200);
+    const keep = { leaves: (await leafIds()).length, rects: JSON.stringify(await frameRects()), ws: await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent)).then(x => x.join()) };
+    await p.reload(); await p.waitForTimeout(800);
+    check('読み直しても分割・大きさ・ワークスペースが戻る', (await leafIds()).length === keep.leaves && JSON.stringify(await frameRects()) === keep.rects && (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === keep.ws, { keep, now: await frameRects() });
+
+    // コマンド検索から分割・ワークスペース
+    await p.keyboard.press('Control+k'); await p.keyboard.type('作業'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+    check('コマンド検索でワークスペースを切りかえ', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
+    await p.screenshot({ path: 'desk-split.png' });
+    await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(200);
+    await p.screenshot({ path: 'desk-split2.png' });
+    check('ページのエラーなし（分割）', errs.length === 0, errs);
+    await ctx.close();
+  }
+  {
+    // Phase 1 の保存（タブ1列）を引っ越す
+    const v1 = { v: 1, tabs: [{ tid: 'a', item: 'view:tasks', pinned: true }, { tid: 'b', item: 'view:memos' }], active: 'b', closed: [{ tid: 'c', item: 'view:sky' }], recent: [{ item: 'view:memos', at: Date.now() }], favs: ['view:cal'] };
+    const { ctx, p } = await shell(b, { v1 });
+    check('Phase 1 の保存を引き継ぐ（タブ・固定・選択）', JSON.stringify(await tabs(p)) === '["^タスク","*メモ"]', await tabs(p));
+    check('Phase 1 のピン留め・閉じたタブも引き継ぐ', (await p.textContent('.sb-sec[aria-label="ピン留め"]')).includes('カレンダー') && !!(await p.$('.sb-foot .sb-row:has-text("閉じたタブを開く")')));
+    check('引き継いだワークスペースの名前は「メイン」', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン');
     await ctx.close();
   }
   {

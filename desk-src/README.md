@@ -1,16 +1,21 @@
 # PC画面（desk/）の元
 
-PC 用の画面（サイドバー・タブ・パネル）。Vite + React + TypeScript。スマホの画面と claude.ai 版は今まで通り（ここは使わない）。
+PC 用の画面（サイドバー・ワークスペース・分割したパネル・パネルごとのタブ）。Vite + React + TypeScript。スマホの画面と claude.ai 版は今まで通り（ここは使わない）。
 
 - 組み立て：`cd desk-src && npm install && npm run build` → `../desk/` に出る。**`desk/` も commit する**（GitHub Pages は組み立てをしないで、そのまま出す）
 - 開く場所：`https://<Pages の場所>/desk/`。幅が 760px より狭いと今の画面へ移る
 - パネルの中は今の Daylog を `../?embed=<画面>` で開く（app/core.js の `EMBED`）。中で画面が変わると `postMessage({src:'daylog', type:'view'})`、PC画面のショートカットは `type:'key'` で知らせる
-- 端末に保存するもの：`daylog-desk-v1`（タブ・閉じたタブ・最近・ピン留め）、`daylog-desk-ui`（サイドバーの開閉と幅）。記録の中身は持たない
+- 端末に保存するもの：`daylog-desk-v2`（ワークスペース＝パネルの木（分割の向き・割合・パネルごとのタブ）、閉じたタブ・最近・ピン留め）、`daylog-desk-ui`（サイドバーの開閉と幅）。記録の中身は持たない。Phase 1 の `daylog-desk-v1` は最初に開いたときに引き継ぐ
+- パネルの中身（iframe）はパネルの木の中に置かず、上の層（`.frames`）に重ねてパネルの場所に合わせる。分割・移動・大きさの変更で読み直さないため
+- 古い版の Daylog（`EMBED` がない）がキャッシュから出ても、PC画面が下のタブを消す CSS を入れる（`patchOld`）
+- ショートカット：Ctrl+B サイドバー／Ctrl+K 検索／Ctrl+\ 右に分割（Shift で下）／Ctrl+1〜9 パネル／Ctrl+Alt+1〜9 ワークスペース／Ctrl+Tab タブ／Ctrl+Shift+T 閉じたタブ
 - テスト：`node tests/run.js desk`（先に組み立てておく）
 
 | ファイル | 中身 |
 |---|---|
 | `src/App.tsx` | シェル本体（パネルの管理・知らせ・ショートカット） |
-| `src/store.ts` | タブ・最近・ピン留めの状態と保存 |
-| `src/Sidebar.tsx` / `src/TabBar.tsx` / `src/Menu.tsx` / `src/Palette.tsx` | サイドバー／タブ／右クリックメニュー／コマンド検索 |
+| `src/store.ts` | ワークスペース・パネルの木・タブ・最近・ピン留めの状態と保存（操作はすべて `reduce`） |
+| `src/Layout.tsx` | パネルの木・境目・タブを落とす場所 |
+| `src/dnd.ts` | タブのドラッグの共有の状態 |
+| `src/Sidebar.tsx`（ワークスペースも）/ `src/TabBar.tsx`（パネルごと）/ `src/Menu.tsx` / `src/Palette.tsx` | サイドバー／タブ／右クリックメニュー／コマンド検索 |
 | `src/items.tsx` | 開けるもの（今は Daylog の画面だけ） |

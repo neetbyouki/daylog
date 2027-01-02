@@ -43,7 +43,7 @@
 | `supabase/migrations/` | データベースの変更。名前は `YYYYMMDDx_なにか.sql` |
 | `tools/build_claude.py` | claude.ai 版を1ファイルにする：`python3 tools/build_claude.py <cals.json> <出力.html>` |
 | `pc/` | PC の見張り役（PowerShell）の控え。v2.2 から自動シャットダウン（休止状態。`shutdown /t` を0より大きくすると強制終了になるので使わない） |
-| `desk-src/` → `desk/` | PC画面（Web版だけ。Vite + React）。`cd desk-src && npm run build` で `desk/` に出し、`desk/` も commit する。パネルの中は今の Daylog を `?embed=画面` で開く（core.js の `EMBED`）。くわしくは `desk-src/README.md` |
+| `desk-src/` → `desk/` | PC画面（Web版だけ。Vite + React。ワークスペース・パネルの分割・パネルごとのタブ）。`cd desk-src && npm run build` で `desk/` に出し、`desk/` も commit する。パネルの中は今の Daylog を `?embed=画面` で開く（core.js の `EMBED`）。くわしくは `desk-src/README.md` |
 | `tests/` | 画面テスト（Playwright）。`node tests/run.js` |
 
 ### データ

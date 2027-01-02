@@ -1,8 +1,8 @@
 // コマンド検索（Ctrl+K）：画面・開いているタブ・操作をまとめて探して実行する
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, PanelLeft, RotateCcw, X, ListX, type LucideIcon } from 'lucide-react';
+import { Search, PanelLeft, RotateCcw, X, ListX, Columns2, Rows2, SquareX, LayoutGrid, Plus, type LucideIcon } from 'lucide-react';
 import { ITEMS, item } from './items';
-import type { Act, Desk } from './store';
+import { curWs, findLeaf, leaves, type Act, type Desk } from './store';
 
 interface Cmd { id: string; label: string; hint: string; icon: LucideIcon; run: () => void }
 
@@ -14,14 +14,22 @@ export function Palette({ desk, dispatch, onClose, onToggleSide }: { desk: Desk;
   useEffect(() => { input.current?.focus(); }, []);
 
   const cmds = useMemo<Cmd[]>(() => {
-    const act = desk.tabs.find(t => t.tid === desk.active);
+    const ws = curWs(desk); const ls = leaves(ws.root);
+    const fl = findLeaf(ws.root, ws.focus); const act = fl?.tabs.find(t => t.tid === fl.active);
     const all: Cmd[] = [
-      ...desk.tabs.map(t => { const it = item(t.item)!; return { id: 'tab:' + t.tid, label: it.title, hint: 'タブ', icon: it.icon, run: () => dispatch({ t: 'activate', tid: t.tid }) }; }),
+      ...ls.flatMap((l, n) => l.tabs.map(t => { const it = item(t.item)!; return { id: 'tab:' + t.tid, label: it.title, hint: ls.length > 1 ? `パネル ${n + 1}` : 'タブ', icon: it.icon, run: () => dispatch({ t: 'activate', tid: t.tid }) }; })),
       ...ITEMS.map(it => ({ id: 'open:' + it.id, label: it.title + 'を開く', hint: '画面', icon: it.icon, run: () => dispatch({ t: 'open', item: it.id }) })),
+      ...desk.wss.filter(w => w.id !== desk.cur).map(w => ({ id: 'ws:' + w.id, label: w.name, hint: 'ワークスペース', icon: LayoutGrid, run: () => dispatch({ t: 'wsSwitch', id: w.id }) })),
+      { id: 'wsnew', label: '新しいワークスペース', hint: 'ワークスペース', icon: Plus, run: () => dispatch({ t: 'wsNew' }) },
+      ...(act ? [
+        { id: 'splith', label: '右に分割', hint: 'Ctrl+\\', icon: Columns2, run: () => dispatch({ t: 'split', tid: act.tid, dir: 'h' }) },
+        { id: 'splitv', label: '下に分割', hint: 'Ctrl+Shift+\\', icon: Rows2, run: () => dispatch({ t: 'split', tid: act.tid, dir: 'v' }) },
+      ] : []),
+      ...(fl && ls.length > 1 ? [{ id: 'closeleaf', label: 'パネルを閉じる', hint: 'パネル', icon: SquareX, run: () => dispatch({ t: 'closeLeaf', leaf: fl.id }) }] : []),
       { id: 'side', label: 'サイドバーの開閉', hint: 'Ctrl+B', icon: PanelLeft, run: onToggleSide },
       ...(desk.closed.length ? [{ id: 'restore', label: '閉じたタブを開く', hint: 'Ctrl+Shift+T', icon: RotateCcw, run: () => dispatch({ t: 'restore' }) }] : []),
       ...(act && !act.pinned ? [{ id: 'close', label: 'タブを閉じる', hint: 'タブ', icon: X, run: () => dispatch({ t: 'close', tid: act.tid }) }] : []),
-      ...(act && desk.tabs.length > 1 ? [{ id: 'others', label: '他のタブを閉じる', hint: 'タブ', icon: ListX, run: () => dispatch({ t: 'closeOthers', tid: act.tid }) }] : []),
+      ...(act && fl && fl.tabs.length > 1 ? [{ id: 'others', label: '他のタブを閉じる', hint: 'タブ', icon: ListX, run: () => dispatch({ t: 'closeOthers', tid: act.tid }) }] : []),
     ];
     const s = q.trim().toLowerCase();
     return s ? all.filter(c => c.label.toLowerCase().includes(s) || c.hint.toLowerCase().includes(s)) : all;

@@ -1,7 +1,7 @@
 // Daylog のサービスワーカー
 // ・画面のファイルを覚えておき、電波がなくても開けるようにする（記録は store.js が端末に覚えている）
 // ・Daylogからの通知（Web Push）を受け取って出す
-const CACHE = 'daylog-shell-v71';
+const CACHE = 'daylog-shell-v72';
 const SHELL = ['./', './index.html', './boot.js', './store.js', './galaxy.js', './app/parts.json', './manifest.webmanifest', './icons/icon-192.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 self.addEventListener('install', e => {
@@ -23,8 +23,10 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;
-  // 画面のファイルは新しい版を優先し、つながらないときだけ覚えている版を出す
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
+  // 画面のファイルは新しい版を優先し、つながらないときだけ覚えている版を出す。ブラウザの控え（Pages は10分）も毎回確かめ直す（古い boot.js が残って、古い部品が読まれないように）
+  // 画面を開く要求（navigate）には RequestInit を付けられないので、URL から作り直す
+  const fresh = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });
+  e.respondWith(fetch(fresh).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
 });
 
 // ── Daylogからの通知

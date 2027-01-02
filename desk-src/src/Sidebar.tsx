@@ -1,8 +1,8 @@
 // 左のサイドバー：画面・ピン留め・最近の項目。幅は右の端をつまんで変える。閉じるとアイコンだけになる
 import { useMemo, useRef, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Search, Pin, PinOff, X, SquareArrowOutUpRight, Plus, History } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search, Pin, PinOff, X, SquareArrowOutUpRight, Plus, History, LayoutGrid, PencilLine, Copy, Trash2 } from 'lucide-react';
 import { NAV_MAIN, item, type ItemId } from './items';
-import type { Act, Desk } from './store';
+import { curWs, findLeaf, type Act, type Desk } from './store';
 import { SIDE_MAX, SIDE_MIN } from './store';
 import type { MenuState } from './Menu';
 
@@ -18,7 +18,18 @@ const ago = (at: number) => {
 
 export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu }: Props) {
   const [q, setQ] = useState('');
-  const activeItem = desk.tabs.find(t => t.tid === desk.active)?.item;
+  const ws = curWs(desk);
+  const fl = findLeaf(ws.root, ws.focus);
+  const activeItem = fl?.tabs.find(t => t.tid === fl.active)?.item;
+  const [editing, setEditing] = useState<string | null>(null);
+  const wsMenu = (id: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    onMenu({ x: e.clientX, y: e.clientY, items: [
+      { label: '名前を変更', icon: PencilLine, act: () => { if (!open) onToggle(); setEditing(id); } },
+      { label: '複製', icon: Copy, act: () => dispatch({ t: 'wsDup', id }) },
+      { label: '削除', icon: Trash2, danger: true, act: () => dispatch({ t: 'wsDelete', id }), disabled: desk.wss.length < 2, sep: true },
+    ] });
+  };
   const recent = useMemo(() => desk.recent.filter(r => !q || (item(r.item)?.title ?? '').includes(q.trim())), [desk.recent, q]);
   const drag = useRef<{ x: number; w: number } | null>(null);
 
@@ -54,6 +65,20 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
           {open ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
         </button>
       </div>
+      <section className="sb-sec sb-ws" aria-label="ワークスペース">
+        {open && <h2>ワークスペース<button className="ib sb-add" onClick={() => dispatch({ t: 'wsNew' })} aria-label="新しいワークスペース" title="新しいワークスペース"><Plus size={14} /></button></h2>}
+        {desk.wss.map((w, i) => editing === w.id && open ? (
+          <input key={w.id} className="sb-rename" defaultValue={w.name} autoFocus aria-label="ワークスペースの名前" maxLength={40}
+            onFocus={e => e.currentTarget.select()}
+            onBlur={e => { dispatch({ t: 'wsRename', id: w.id, name: e.currentTarget.value }); setEditing(null); }}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = w.name; e.currentTarget.blur(); } }} />
+        ) : (
+          <button key={w.id} className={'sb-row' + (w.id === desk.cur ? ' cur' : '')} aria-current={w.id === desk.cur ? 'true' : undefined} title={open ? `Ctrl+Alt+${i + 1}` : w.name}
+            onClick={() => dispatch({ t: 'wsSwitch', id: w.id })} onDoubleClick={() => open && setEditing(w.id)} onContextMenu={e => wsMenu(w.id, e)}>
+            {open ? <LayoutGrid size={18} strokeWidth={1.75} /> : <span className="sb-ws-ab">{[...w.name.trim()][0] ?? '?'}</span>}<span className="sb-l">{w.name}</span>
+          </button>
+        ))}
+      </section>
       <nav className="sb-sec" aria-label="画面">{NAV_MAIN.map(id => row(id, undefined, false, true))}</nav>
       {desk.favs.length > 0 && (
         <section className="sb-sec" aria-label="ピン留め">
