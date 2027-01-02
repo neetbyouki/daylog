@@ -47,6 +47,8 @@ document.addEventListener('keydown', e => {
   if (el.id === 'memo-text' || el.id === 'memo-edit') { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (el.id === 'memo-text') A.memoAdd(); else if (S.editMemo) A.memoSave(S.editMemo); } return; }
   const k = el.dataset && el.dataset.enter; if (k && A[k]) { e.preventDefault(); A[k](el.dataset.arg, el, e); }
 });
+// PC画面の中では、PC画面のショートカット（Ctrl+B・Ctrl+K・Ctrl+Tab・Ctrl+Shift+T・Ctrl+数字）を PC画面に渡す
+document.addEventListener('keydown', e => { if (!EMBED || !(e.ctrlKey || e.metaKey)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (['b', 'k', 'Tab'].includes(k) || /^[1-9]$/.test(k) || (e.shiftKey && k === 't')) { e.preventDefault(); toDesk({ type: 'key', key: k, shift: e.shiftKey }); } }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.timerOpen) A.timerClose(); else if (S.view === 'memos' && e.target && e.target.id === 'memo-q') A.memoSearchClear(); else if (S.view === 'memos' && S.nOpen) A.noteClose(); else if (S.calSheet) { S.calSheet = null; render(); } else if (S.sheet) { S.sheet = null; render(); } else if (S.view === 'settings' && !S.night) A.goBack(); } });
 document.addEventListener('toggle', e => { const el = e.target; if (el.dataset && el.dataset.fold) S[el.dataset.fold] = el.open; }, true);
 const tip = $('#tip');

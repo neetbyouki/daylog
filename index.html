@@ -1516,6 +1516,13 @@ html:not(.classic) .switch{background:rgba(255,255,255,.06);border-color:var(--g
 html:not(.classic) .switch[aria-checked="true"]{background:var(--sel);border-color:var(--sel)}
 html:not(.classic) .switch[aria-checked="true"]::after{background:var(--on-sel)}
 </style>
+<style id="embed">
+/* PC画面（desk/）のパネルの中で開いたとき（?embed=画面）。画面の切り替えは PC画面のサイドバーとタブが持つので、下のタブ・横のレールを出さない */
+html.embed{--nav-h:0px}
+html.embed .nav{display:none!important}
+html.embed .frame,html.embed .frame.has-composer{padding-left:0!important}
+html.embed .composer{left:0!important}
+</style>
 </head>
 <body>
 <div id="app-main"></div>

@@ -7,6 +7,7 @@
 
 ## 必ず守ること
 1. **Web版と claude.ai 版は同じ仕様にする。** 直すのは `index.html`（見た目）と `app/*.js`（本体）だけ。違うのは「つなぎ」だけ：Web版 `boot.js`／claude.ai版 `claude/shim.js`。片方だけの機能を作らない
+   - 例外（持ち主の決定・2027-01-02）：**PC画面（`desk/`）は Web版だけ。** サイドバー・タブ・パネル（これから分割・ワークスペース・ホワイトボード）の「入れ物」は `desk-src/`（Vite）で作る。パネルの中身は今の Daylog（`?embed=画面`）なので、記録・タスク・予定などの機能は今まで通り両方の版で同じにする
 2. **このリポジトリは公開。個人の値と生活のことを書かない**：メールアドレス、カレンダーの ID、持ち主のアカウント ID、APIキー、通知の鍵、合言葉、記録の中身や生活のようす（仕様の記録も含む）。
    - それらは非公開リポジトリ `neetbyouki/daylog-private` に書く。カレンダーの ID はそこの `cals.json`（手元に置くなら `private/cals.json`。git に入れない）。秘密は Supabase の Edge Function Secrets か表 `push_keys`（サーバーだけが読める）
    - コミット前に `git diff` で個人の値が入っていないか見る
@@ -42,6 +43,7 @@
 | `supabase/migrations/` | データベースの変更。名前は `YYYYMMDDx_なにか.sql` |
 | `tools/build_claude.py` | claude.ai 版を1ファイルにする：`python3 tools/build_claude.py <cals.json> <出力.html>` |
 | `pc/` | PC の見張り役（PowerShell）の控え。v2.2 から自動シャットダウン（休止状態。`shutdown /t` を0より大きくすると強制終了になるので使わない） |
+| `desk-src/` → `desk/` | PC画面（Web版だけ。Vite + React）。`cd desk-src && npm run build` で `desk/` に出し、`desk/` も commit する。パネルの中は今の Daylog を `?embed=画面` で開く（core.js の `EMBED`）。くわしくは `desk-src/README.md` |
 | `tests/` | 画面テスト（Playwright）。`node tests/run.js` |
 
 ### データ
@@ -55,7 +57,7 @@
 `t2-` PCで広いときの今日の画面（右にタスク）／`yk-` 自分との約束／`nv-` 夜の振り返り／`nr-` 夜モード（前から）／`gm-` ゲームの帯／`vg-` VALO の解禁／`hg-` 今日の流れの1時間1ます／`dh-` 今日の輪／`am-` 朝の画面／`fx-` ワクワクの動き（app/fx.js）
 
 ## 出し方（毎回この順）
-1. 直す（`index.html`・`app/*.js`。つなぎの違いが要るときだけ `boot.js`／`claude/shim.js`）
+1. 直す（`index.html`・`app/*.js`。つなぎの違いが要るときだけ `boot.js`／`claude/shim.js`）。PC画面を変えたら `cd desk-src && npm run build`
 2. `boot.js` の `VERSION`（例 `'2026-11-28a'`）と `sw.js` のキャッシュ名（`daylog-shell-vNN` の数字）を上げる
 3. テスト：`node tests/run.js`（一部だけなら `node tests/run.js promises quiz`）。変えた機能のテストを足す・直す
 4. commit（日本語で「何を・なぜ」）→ `main` に push。GitHub Pages が1〜2分で Web版を更新

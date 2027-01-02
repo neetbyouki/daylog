@@ -153,9 +153,16 @@ function fantasyName(d) {
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function rng(seed) { let a = hash(String(seed)); return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+/* ───────── PC画面（desk/）のパネルの中で開いたとき ───────── */
+// ?embed=画面 で開くと、その画面だけを出す（下のタブ・横のレールなし）。画面が変わったら PC画面に知らせる
+const EMBED_VIEWS = ['today', 'tasks', 'memos', 'cal', 'sky', 'settings'];
+const EMBED = (() => { try { const v = new URLSearchParams(location.search).get('embed'); return EMBED_VIEWS.includes(v) && window.parent !== window ? v : null; } catch (e) { return null; } })();
+if (EMBED) document.documentElement.classList.add('embed');
+const toDesk = msg => { if (EMBED) try { window.parent.postMessage({ src: 'daylog', ...msg }, location.origin); } catch (e) {} };
+
 /* ───────── 状態 ───────── */
 const S = {
-  view: 'today', ready: false, fatal: null, owner: false,
+  view: EMBED || 'today', ready: false, fatal: null, owner: false,
   db: null, mcp: null, sample: null, user: null,
   loaded: { settings: false, days: false, tasks: false, goals: false, memos: false, notes: false, nfolders: false, pc: false, reviews: false, notify: false, meta: false },
   settings: { ...DEFAULTS }, days: {}, tasks: {}, memos: {}, notes: {}, nfolders: {}, goals: {}, pc: {}, reviews: {}, notify: {}, meta: {},
@@ -497,7 +504,7 @@ function mainHTML() {
   if (!S.ready) return `<div class="center-msg"><h1>Daylog</h1><p class="thinking">読み込み中</p></div>`;
   const views = { today: todayView, cal: calView, tasks: tasksView, memos: memosView, goals: tasksView, sky: skyView, review: skyView, settings: settingsView };
   const body = (views[S.view] || todayView)();
-  return `<div class="frame ${S.view === 'today' ? 'has-composer' : ''}${todayWide() ? ' t2' : ''}">${navHTML()}<main class="main">${body}</main></div>`;
+  return `<div class="frame ${S.view === 'today' ? 'has-composer' : ''}${todayWide() ? ' t2' : ''}">${EMBED ? '' : navHTML()}<main class="main">${body}</main></div>`;
 }
 function navTaskDot() { const d = today(); return openTasks().some(t => t.deadline && diffDays(d, t.deadline) <= 1); }
 // 線のアイコン（新しい見た目で使う）
@@ -540,6 +547,6 @@ function toastHTML() { const t = S.toast; if (!t) return ''; return `<div class=
 const A = {};
 A.toggleSettings = () => (S.view === 'settings' ? A.goBack() : A.go('settings'));
 A.goBack = () => A.go(S.prevView && S.prevView !== 'settings' ? S.prevView : 'today');
-A.go = v => { if (v !== S.view) vt(v === 'settings' ? 'fwd' : S.view === 'settings' ? 'back' : 'tab'); if (v === 'settings' && S.view !== 'settings') { S.prevView = S.view; refreshPush(); } if (v !== S.view && !String(S.drafts['memo-q'] || '').trim()) S.memoSearch = false; S.view = v; S.sky.sel = null; S.openTask = null; window.scrollTo(0, 0); render(); if (v === 'today') loadEvents(today()); if (v === 'cal') loadCal(); };
+A.go = v => { if (v !== S.view) vt(v === 'settings' ? 'fwd' : S.view === 'settings' ? 'back' : 'tab'); if (v === 'settings' && S.view !== 'settings') { S.prevView = S.view; refreshPush(); } if (v !== S.view && !String(S.drafts['memo-q'] || '').trim()) S.memoSearch = false; S.view = v; toDesk({ type: 'view', view: v }); S.sky.sel = null; S.openTask = null; window.scrollTo(0, 0); render(); if (v === 'today') loadEvents(today()); if (v === 'cal') loadCal(); };
 A.undo = () => { const f = S.undo; S.undo = null; S.toast = null; if (f) f(); render(); };
 A.reloadPage = () => location.reload();

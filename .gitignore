@@ -4,3 +4,5 @@ tests/.out/
 tests/node_modules/
 # 公開しない個人の値
 private/
+# PC画面の道具（組み立てた desk/ は git に入れる：GitHub Pages がそのまま出すため）
+desk-src/node_modules/
