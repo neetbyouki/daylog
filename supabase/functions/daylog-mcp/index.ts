@@ -129,6 +129,7 @@ const TOOLS = [
   { name: "get_day", description: "ある日の記録をまとめて読む：日記（時刻・本文・気分・体調）、体調モード、起きた・寝た時刻、ゲーム時間、夜モードの締めなど。1日の区切りは朝6時", inputSchema: S({ date: str("YYYY-MM-DD（なければ今日）") }), annotations: { readOnlyHint: true } },
   { name: "list_entries", description: "日記の記録を何日かまとめて読む（最大31日）", inputSchema: S({ from: str("YYYY-MM-DD（なければ3日前）"), to: str("YYYY-MM-DD（なければ今日）") }), annotations: { readOnlyHint: true } },
   { name: "list_tasks", description: "タスクとサブタスクを読む。task_id・subtask_id はタスクを終える・サブタスクを足すときに使う", inputSchema: S({ status: { type: "string", enum: ["open", "held", "done", "all"], description: "open＝まだ（ふつう）、held＝保留箱、done＝終わった（最近14日）、all" } }), annotations: { readOnlyHint: true } },
+  { name: "list_goals", description: "今月の目標と今週の目標を読む（Daylogのタスク画面の「目標」と同じ。週は月曜から）。done が true なら達成。自分との約束は get_night_status で読む", inputSchema: S({ include_past: { type: "boolean", description: "true なら前の目標（新しい順に最大30件）も読む" } }), annotations: { readOnlyHint: true } },
   { name: "list_memos", description: "メモ（ひとこと）を新しい順に読む", inputSchema: S({ limit: int("何件（ふつう20）", 1, 100) }), annotations: { readOnlyHint: true } },
   { name: "list_events", description: "Googleカレンダーの予定を読む（Daylogに出すカレンダー：.｡oO・★・𖦹・🐼）。from/to がなければ今日（朝6時〜次の朝6時）", inputSchema: S({ from: str("YYYY-MM-DD か YYYY-MM-DDTHH:MM（日本時間）"), to: str("YYYY-MM-DD か YYYY-MM-DDTHH:MM（日本時間）") }), annotations: { readOnlyHint: true } },
   { name: "add_entry", description: "Daylogの今日の流れに記録（日記）を1件足す。気分（mood）・体調（body）は1〜5（1がいちばんしんどい）。数字だけの記録もできる。山浦が「記録して」と言ったときに使う", inputSchema: S({ text: str("記録の本文（山浦の言葉をなるべくそのまま）"), mood: int("気分 1〜5", 1, 5), body: int("体調 1〜5", 1, 5), time: str("いつの記録か。HH:MM（今日）か YYYY-MM-DDTHH:MM。なければ今。3日前まで"), nap: { type: "boolean", description: "昼寝の記録なら true" } }), annotations: { readOnlyHint: false, destructiveHint: false } },
@@ -143,7 +144,7 @@ const TOOLS = [
   { name: "delete_event", description: "Google カレンダーの予定を1つ消す（Daylog に出している .｡oO・★・𖦹・🐼 の予定だけ）。event_id は list_events で確かめる。繰り返しの予定はその回だけ消える。山浦がはっきり「消して」と言ったときだけ使い、消す前にどの予定か（タイトルと日時）を伝える。元に戻す道具はない", inputSchema: S({ event_id: str("list_events の event_id"), calendar: str("その予定のカレンダーの名前（list_events の calendar。わかれば）") }, ["event_id"]), annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true } },
   { name: "add_event", description: "Googleカレンダー「.｡oO」に予定を足す（Daylogの今日の流れに出る）。通知はふつう15分前", inputSchema: S({ title: str("予定の名前"), start: str("始まり YYYY-MM-DDTHH:MM（日本時間）か HH:MM（今日）"), end: str("終わり（なければ minutes か1時間）"), minutes: int("長さ（分）", 1, 1440), reminder_minutes: int("何分前に通知するか（0で通知なし、ふつう15）", 0, 1440), note: str("メモ（なくてもいい）") }, ["title", "start"]), annotations: { readOnlyHint: false, destructiveHint: false } },
 ];
-const DB_TOOLS = new Set(["get_mood", "get_day", "list_entries", "list_tasks", "list_memos", "add_entry", "set_mode", "add_task", "add_subtask", "complete_task", "complete_subtask", "add_memo", "get_night_status", "close_day"]);
+const DB_TOOLS = new Set(["get_mood", "get_day", "list_entries", "list_tasks", "list_goals", "list_memos", "add_entry", "set_mode", "add_task", "add_subtask", "complete_task", "complete_subtask", "add_memo", "get_night_status", "close_day"]);
 const INSTRUCTIONS = "Daylog は山浦（持ち主ひとり）の生活記録アプリ。1日の区切りは朝6時、時刻はすべて日本時間。気分・体調は1〜5で、1がいちばんしんどい。山浦の調子・予定・タスクについて答えるときは、推測せずに道具で読んでから答える。記録やタスクは山浦に頼まれたときだけ足す。今までの記録を直す・消す道具はない（Daylogの画面でやる）。カレンダーの予定だけは delete_event で消せる：山浦がはっきり消してと言ったときだけ。list_events で該当の予定を探し、同じような予定が複数あれば「どれ？」と聞き、消す前にタイトルと日時を伝えて、消したら消したものを短く伝える。\n夜の締め（山浦が「今日を終わりにする」「寝る」などと言ったとき）：まず get_night_status を読む。closed が true ならもう締めてあると短く伝える。まだなら、気分と体調を1〜5で1つずつ短く聞く（日中の平均があれば「だいたい3くらい？」のように添えてよい）。一言は聞いてもいいが、なくていいと言われたらそれ以上聞かない。答え済みのことは聞き直さない。説教・生活改善のアドバイスはしない。約束やタスクは山浦が話したときだけ触れる。山浦が終わりにすると言ってから close_day を呼び、締めたら『おやすみ』程度で短く終える。";
 
 async function callTool(name: string, a: any) {
@@ -162,7 +163,7 @@ async function handle(msg: any) {
   const err = (code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
   if (!msg || msg.jsonrpc !== "2.0" || typeof m !== "string") return err(-32600, "Invalid Request");
   if (id === undefined || id === null) return null; // 知らせ（notifications/initialized など）は返事なし
-  if (m === "initialize") return ok({ protocolVersion: (msg.params && msg.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "daylog", title: "Daylog", version: "1.2.0" }, instructions: INSTRUCTIONS });
+  if (m === "initialize") return ok({ protocolVersion: (msg.params && msg.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "daylog", title: "Daylog", version: "1.3.0" }, instructions: INSTRUCTIONS });
   if (m === "ping") return ok({});
   if (m === "tools/list") return ok({ tools: TOOLS });
   if (m === "tools/call") {
