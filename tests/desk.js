@@ -15,6 +15,7 @@ const v = new URLSearchParams(location.search).get('embed'); document.getElement
 document.getElementById('go').onclick = () => parent.postMessage({ src: 'daylog', type: 'view', view: 'settings' }, location.origin);
 const P = m => parent.postMessage(Object.assign({ src: 'daylog' }, m), location.origin);
 for (const [id, m] of [['notes', { type: 'notes', list: [['nA', '建築のアイデア'], ['nB', '動画の台本']] }], ['note', { type: 'item', item: 'note:nA' }], ['open', { type: 'open', item: 'note:nB' }], ['opensplit', { type: 'open', item: 'note:nA', split: true }]]) { const b = document.createElement('button'); b.id = id; b.textContent = id; b.onclick = () => P(m); document.body.appendChild(b); }
+window.fromDesk = []; addEventListener('message', e => { if (e.data && e.data.src === 'daylog-desk') window.fromDesk.push(e.data); });
 addEventListener('keydown', e => { if (e.ctrlKey && e.key !== 'Control' && e.key !== 'Shift') { e.preventDefault(); parent.postMessage({ src: 'daylog', type: 'key', key: e.key.length === 1 ? e.key.toLowerCase() : e.key, shift: e.shiftKey }, location.origin); } });
 </script>`;
 
@@ -233,6 +234,26 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     await p.reload(); await p.waitForTimeout(800);
     check('読み直してもノートのタブの名前が残る（中が知らせる前）', (await tabs(p)).some(t => t.includes('建築のアイデア')) && (await tabs(p)).some(t => t.includes('動画の台本')), await tabs(p));
     check('ページのエラーなし（ノート）', errs.length === 0, errs);
+    await ctx.close();
+  }
+
+  // ───── Phase 7：起動の指定・Ctrl+T・エラーの受け渡し ─────
+  {
+    const { ctx, p, errs } = await shell(b);
+    await p.goto('https://daylog.test/daylog/desk/?open=view:timer'); await p.waitForTimeout(700);
+    check('?open=view:timer で起動するとタイマーのタブ', (await tabs(p)).includes('*タイマー'), await tabs(p));
+    check('起動したら ?open= は URL から消す', await p.evaluate(() => location.search) === '');
+    check('タイマーのパネルは ?embed=timer', (await p.$eval('.frames iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=timer');
+    const n0 = (await tabs(p)).length;
+    const fr = p.frames().find(f => f.url().endsWith('?embed=timer'));
+    await fr.press('body', 'Control+t'); await p.waitForTimeout(200);
+    check('パネルの中で Ctrl+T → 新しいタブ（今日）', (await tabs(p)).length === n0 + 1 && (await tabs(p)).includes('*今日'), await tabs(p));
+    await p.evaluate(() => setTimeout(() => { throw new Error('PC画面のテストのエラー'); }, 0)); await p.waitForTimeout(400);
+    const got = await p.evaluate(() => [...document.querySelectorAll('.frames iframe')].flatMap(f => f.contentWindow.fromDesk || []));
+    check('PC画面のエラーをパネルの中の Daylog に渡す', got.some(m => m.type === 'err' && m.kind === 'desk:error' && m.msg.includes('PC画面のテストのエラー')), got.length);
+    check('起動の指定の途中でページのエラーなし（わざと出したもの以外）', errs.filter(e => !e.includes('PC画面のテストのエラー')).length === 0, errs);
+    const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'desk/manifest.webmanifest'), 'utf8'));
+    check('アプリのショートカット（タスクバーの右クリック）', Array.isArray(man.shortcuts) && man.shortcuts.map(x => x.url).includes('./?open=view:boards'), man.shortcuts && man.shortcuts.map(x => x.name));
     await ctx.close();
   }
   {

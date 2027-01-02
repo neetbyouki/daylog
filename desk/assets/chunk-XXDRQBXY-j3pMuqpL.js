@@ -1,0 +1,1 @@
+import{Dn as e,fr as t}from"./dist-B9K3nDnn.js";var n=t((t,n)=>{let r;return n===`sandbox`&&(r=e(`#i`+t)),e(n===`sandbox`?r.nodes()[0].contentDocument.body:`body`).select(`[id="${t}"]`)},`getDiagramElement`);export{n as t};

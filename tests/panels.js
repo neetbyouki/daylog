@@ -85,6 +85,8 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     await k.click('[data-act="timerClose"]'); await p.waitForTimeout(200);
     check('タスクのパネルのタイマーは閉じられる', !(await k.$('.overlay.tm')));
     await p.screenshot({ path: path.join(__dirname, '.out', 'panels-timer.png') });
+    await p.evaluate(() => document.getElementById('f0').contentWindow.postMessage({ src: 'daylog-desk', type: 'err', kind: 'desk:error', msg: 'PC画面のエラー（テスト）', stack: '' }, location.origin)); await p.waitForTimeout(300);
+    check('PC画面から渡されたエラーをエラーの記録に入れる', (await t.evaluate(() => localStorage.getItem('daylog-errq') || '')).includes('PC画面のエラー（テスト）'));
     check('ページのエラーなし（タイマー）', errs.length === 0, errs);
     await ctx.close();
   }
@@ -97,6 +99,8 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     await p.click('.nav [data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(300);
     await p.click('[data-act="timerOpen"]'); await p.waitForTimeout(300);
     check('スマホのタイマーは戻るボタンあり', !!(await p.$('.tm-top [data-act="timerClose"]')));
+    await p.click('[data-act="timerClose"]'); await p.click('[data-act="toggleSettings"]'); await p.waitForTimeout(300);
+    check('claude.ai 版の設定には「PC画面」を出さない（Web版だけ）', !(await p.$('a[href="desk/"]')));
     await ctx.close();
   }
   await b.close();

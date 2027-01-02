@@ -47,12 +47,18 @@ document.addEventListener('keydown', e => {
   if (el.id === 'memo-text' || el.id === 'memo-edit') { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (el.id === 'memo-text') A.memoAdd(); else if (S.editMemo) A.memoSave(S.editMemo); } return; }
   const k = el.dataset && el.dataset.enter; if (k && A[k]) { e.preventDefault(); A[k](el.dataset.arg, el, e); }
 });
-// PC画面の中では、PC画面のショートカット（Ctrl+B・K・Tab・\・数字、Ctrl+Shift+T、Ctrl+Alt+数字）を PC画面に渡す
+// PC画面の中では、PC画面のショートカット（Ctrl+B・K・T・W・Tab・\・数字、Ctrl+Shift+T、Ctrl+Alt+数字）を PC画面に渡す
 document.addEventListener('keydown', e => {
   if (!EMBED || !(e.ctrlKey || e.metaKey)) return;
   const k = e.altKey && /^Digit[1-9]$/.test(e.code) ? e.code.slice(5) : ['Backslash', 'IntlRo', 'IntlYen'].includes(e.code) ? '\\' : e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (['b', 'k', 'Tab', '\\'].includes(k) || /^[1-9]$/.test(k) || (e.shiftKey && k === 't')) { e.preventDefault(); toDesk({ type: 'key', key: k, shift: e.shiftKey, alt: e.altKey }); }
+  if (['b', 'k', 'Tab', '\\', 't', 'w'].includes(k) || /^[1-9]$/.test(k)) { e.preventDefault(); toDesk({ type: 'key', key: k, shift: e.shiftKey, alt: e.altKey }); }
 }, true);
+// PC画面で起きたエラー（PC画面は Supabase の鍵を持たない）を、ここからいつものエラーの記録に入れる
+window.addEventListener('message', e => {
+  if (!EMBED || e.source !== window.parent || e.origin !== location.origin) return;
+  const d = e.data; if (!d || d.src !== 'daylog-desk' || d.type !== 'err') return;
+  try { if (window.DaylogStore && window.DaylogStore.errors) window.DaylogStore.errors.report(String(d.kind || 'desk').slice(0, 40), d.msg, d.stack); } catch (_) {}
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.timerOpen) A.timerClose(); else if (S.view === 'memos' && e.target && e.target.id === 'memo-q') A.memoSearchClear(); else if (S.view === 'memos' && S.nOpen) A.noteClose(); else if (S.calSheet) { S.calSheet = null; render(); } else if (S.sheet) { S.sheet = null; render(); } else if (S.view === 'settings' && !S.night) A.goBack(); } });
 document.addEventListener('toggle', e => { const el = e.target; if (el.dataset && el.dataset.fold) S[el.dataset.fold] = el.open; }, true);
 const tip = $('#tip');

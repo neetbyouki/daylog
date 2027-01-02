@@ -6,6 +6,7 @@ import { Layout } from './Layout';
 import { Menu, type MenuState } from './Menu';
 import { Palette } from './Palette';
 import { BoardList } from './BoardList';
+import { Boundary } from './Boundary';
 import { TOAST_EVENT } from './toast';
 // ホワイトボード（Excalidraw）は大きいので、初めて開いたときに読む
 const BoardEditor = lazy(() => import('./BoardEditor'));
@@ -53,7 +54,13 @@ export function App() {
   const onWidth = useCallback((w: number, done?: boolean) => setSide({ sideW: Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w))) }, !!done), [setSide]);
 
   // 最初に開いたときは「今日」のタブを1つ
-  useEffect(() => { if (authed && isFresh(desk)) dispatch({ t: 'open', item: 'view:today' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 起動：?open=項目（タスクバーの右クリックのショートカットなど）ならそれを開く。初めてなら「今日」
+  useEffect(() => {
+    if (!authed) return;
+    const o = new URLSearchParams(location.search).get('open');
+    if (o && isItem(o)) { dispatch({ t: 'open', item: o }); const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+    else if (isFresh(desk)) dispatch({ t: 'open', item: 'view:today' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // すべてのタブ（ワークスペースをまたいで）
   const allTabs: Tab[] = desk.wss.flatMap(w => leaves(w.root).flatMap(l => l.tabs));
@@ -126,6 +133,7 @@ export function App() {
     if (k === 'k') { setPal(v => !v); return true; }
     if (k === 'Tab') { dispatch({ t: 'cycle', dir: shift ? -1 : 1 }); return true; }
     if (k === 't' && shift) { dispatch({ t: 'restore' }); return true; }
+    if (k === 't') { dispatch({ t: 'open', item: 'view:today', newTab: true }); return true; } // 新しいタブ（ホーム画面のアプリとして開いたときに効く。ブラウザのタブではブラウザが先に取る）
     if (k === '\\' && focusTid) { dispatch({ t: 'split', tid: focusTid, dir: shift ? 'v' : 'h' }); return true; }
     if (/^[1-9]$/.test(k)) { dispatch({ t: 'focusNth', n: Number(k) - 1 }); return true; }
     if (k === 'w' && !shift) { const l = findLeaf(ws.root, ws.focus); const a = l?.tabs.find(t => t.tid === l.active); if (a && !a.pinned) dispatch({ t: 'close', tid: a.tid }); return true; }
@@ -170,7 +178,7 @@ export function App() {
                 return (
                   <div key={t.tid} className="native" hidden={!r} data-tid={t.tid} style={r ? { left: r.x, top: r.y, width: r.w, height: r.h } : undefined}
                     onPointerDownCapture={() => { const l = leafOfTab(curWs(deskRef.current).root, t.tid); if (l) dispatch({ t: 'focus', leaf: l.id }); }}>
-                    {it.board ? <Suspense fallback={<div className="bd-msg">読み込み中</div>}><BoardEditor id={it.board} /></Suspense> : <BoardList dispatch={dispatch} onMenu={setMenu} />}
+                    <Boundary name={it.board ? 'board' : 'boards'}>{it.board ? <Suspense fallback={<div className="bd-msg">読み込み中</div>}><BoardEditor id={it.board} /></Suspense> : <BoardList dispatch={dispatch} onMenu={setMenu} />}</Boundary>
                   </div>
                 );
               }

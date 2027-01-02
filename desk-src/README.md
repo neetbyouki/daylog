@@ -37,3 +37,11 @@ PC 用の画面（サイドバー・ワークスペース・分割したパネ�
 - タイマー（`view:timer` → `?embed=timer`）・ノート（`view:notes` → `?embed=notes`）はパネル用の画面。スマホの画面は今まで通り（メモの中の「ひとこと／ノート」、タスクの画面の右上のタイマー）
 - メモのパネル（`?embed=memos`）はひとことだけ。ノートのタブ（`note:番号`）は `?embed=notes&note=番号`
 - タイマーは端末の控え（localStorage `daylog-timer`）を共有していて、ほかのパネル・タブで動かしても合う（storage イベント。終わりを二重に鳴らさない）
+
+## 仕上げ（Phase 7）
+- エラー：PC画面のエラー（`desk:error`・`desk:promise`・`desk:render:board` など）は、パネルの中の Daylog に postMessage（`src:'daylog-desk', type:'err'`）で渡し、いつものエラーの記録（設定）に入れる。PC画面は Supabase の鍵を持たない
+- ホワイトボードのパネルが描けなくなったら、そのパネルだけ「表示失敗」（`Boundary.tsx`）。PC画面ぜんぶは止めない
+- 起動の指定：`desk/?open=項目`（例 `view:timer`）。アプリのショートカット（タスクバーの右クリック）は manifest の `shortcuts`
+- Ctrl+T：新しいタブ（今日）。Ctrl+W：タブを閉じる。どちらもホーム画面のアプリとして開いたときに効く（ブラウザのタブではブラウザが先に取る。推測）
+- 入口：Web版の設定の「つながり」に「PC画面」（claude.ai 版には出さない）
+- 電波なし：手元のサーバーと sw.js で、PC画面・タブ・ホワイトボードが開くことを確かめた（2027-01-02）
