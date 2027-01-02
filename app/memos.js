@@ -44,13 +44,14 @@ function memosView() {
   const memos = Object.values(S.memos), notes = liveNotes();
   const favN = memos.filter(m => m.fav).length + notes.filter(n => n.fav).length;
   const tab = S.memoTab || 'quick';
-  let h = headerHTML('メモ', `<span>ひとこと ${memos.length}</span><span>ノート ${notes.length}</span>`);
+  let h = EMBED === 'notes' ? headerHTML('ノート', `<span>${notes.length} 件</span>`) : EMBED === 'memos' ? headerHTML('メモ', `<span>${memos.length} 件</span>`) : headerHTML('メモ', `<span>ひとこと ${memos.length}</span><span>ノート ${notes.length}</span>`);
   const q = String(draft('memo-q')).trim();
   // さがす欄はふだん隠しておく（右の🔍で開く。×・Escで閉じる。何か入っている間は開いたまま）
   // お気に入りは、その右の小さな★から（押すと★だけの一覧。もう一度押すと戻る）
   const sOpen = !!S.memoSearch || !!q;
   const favBtn = `<button class="mfav-btn${tab === 'fav' ? ' on' : ''}" data-act="memoTab" data-arg="${tab === 'fav' ? (S.memoTabPrev || 'quick') : 'fav'}" aria-pressed="${tab === 'fav'}" aria-label="お気に入り（${favN}件）${tab === 'fav' ? 'を閉じる' : 'を見る'}" title="お気に入り">${tab === 'fav' ? MI.star : MI.starO}${favN ? `<span>${num('fav', favN)}</span>` : ''}</button>`;
-  const tabsHTML = () => tab === 'fav'
+  // PC画面のパネル（メモ・ノートを別々に開く）では、ひとこと／ノートの切りかえを出さない
+  const tabsHTML = () => EMBED && tab !== 'fav' ? '' : tab === 'fav'
     ? `<div class="mfav-head"><span class="mfav-t">${MI.star}お気に入り</span><button class="link" data-act="memoTab" data-arg="${S.memoTabPrev || 'quick'}">閉じる</button></div>`
     : `<div class="mtabs" role="tablist" aria-label="メモの種類">${[['quick', 'ひとこと', memos.length], ['notes', 'ノート', notes.length]].map(([k, l, n]) => `<button role="tab" data-act="memoTab" data-arg="${k}" aria-selected="${tab === k}">${l}<span class="mt-n">${num('mt' + k, n)}</span></button>`).join('')}</div>`;
   if (sOpen) {

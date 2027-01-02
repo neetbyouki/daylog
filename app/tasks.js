@@ -240,7 +240,7 @@ function timerHTML() {
     } else if (!brk) bottom = `<div class="tm-row">${tmBtn('timerStop', TMI.stop, 'ここでやめる（やった分を残す）')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}${tmBtn('timerAdd', '＋5', '5分延長', '', 300)}</div>`;
     else bottom = `<div class="tm-row">${tmBtn('timerSkip', TMI.skip, '休憩を終了')}${st === 'run' ? tmBtn('timerPause', TMI.pause, '一時停止', 'big primary') : tmBtn('timerPause', TMI.play, '再開', 'big primary')}<span class="tm-ic-gap" aria-hidden="true"></span></div>`;
   }
-  return `<div class="overlay tm${brk && st !== 'idle' ? ' brk' : ''}" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${tmBtn('timerClose', TMI.back, '戻る', 'flat')}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
+  return `<div class="overlay tm${brk && st !== 'idle' ? ' brk' : ''}" role="dialog" aria-modal="true" aria-label="タイマー"><div class="tm-top">${(EMBED === 'timer' ? '<span class="tm-ic-gap" aria-hidden="true"></span>' : tmBtn('timerClose', TMI.back, '戻る', 'flat'))}${tmBtn('timerSound', TM.sound ? TMI.snd : TMI.mute, `終わりの音：${TM.sound ? 'あり' : 'なし'}（押すと切りかえ）`, 'flat' + (TM.sound ? '' : ' off'), '', `aria-pressed="${TM.sound}"`)}</div>
     <div class="tm-body"><div class="tm-head">${top}</div>${ring}<div class="tm-foot">${bottom}</div></div></div>`;
 }
 let tmTimer = 0, tmAudio = null, tmLock = null;
@@ -252,9 +252,18 @@ function tmPaint() { // 毎秒の更新は、画面を作り直さずに数字�
 }
 function tmTick() {
   if (TM.state !== 'run') { clearInterval(tmTimer); tmTimer = 0; return; }
-  if (Date.now() >= TM.endAt) { tmFinish(Date.now() - TM.endAt < 60000); return; }
+  if (Date.now() >= TM.endAt) { if (tmAdopt()) return; tmFinish(Date.now() - TM.endAt < 60000); return; }
   tmPaint();
 }
+// ほかのタブ・PC画面のほかのパネルで動かしたタイマーに合わせる（端末の控え daylog-timer を共有している）
+function tmAdopt() { // 終わりの直前：ほかのタブがもう終わらせていたら、それに合わせて二重に鳴らさない
+  try { const v = JSON.parse(localStorage.getItem(TM_KEY) || 'null'); if (v && (v.state !== 'run' || v.endAt !== TM.endAt)) { Object.assign(TM, v); clearInterval(tmTimer); tmTimer = 0; if (TM.state === 'run') tmRun(); render(); return true; } } catch (_) {}
+  return false;
+}
+window.addEventListener('storage', e => {
+  if (e.key !== TM_KEY || !e.newValue) return;
+  try { const v = JSON.parse(e.newValue); if (!v) return; Object.assign(TM, v); if (TM.state === 'run') tmRun(); else { clearInterval(tmTimer); tmTimer = 0; } render(); } catch (_) {}
+});
 function tmRun() { clearInterval(tmTimer); tmTimer = setInterval(tmTick, 250); tmWake(); }
 async function tmWake() { // 全画面で動いている間は、画面が勝手に消えないようにする（対応している端末だけ）
   const want = S.timerOpen && TM.state === 'run';
@@ -284,7 +293,7 @@ function tmGo(phase, dur) { // 次のフェーズを始める（押したとき�
   Object.assign(TM, { state: 'run', phase, dur, endAt: Date.now() + dur * 1000, left: 0, spent: 0, early: false }); tmSave(); tmRun(); render();
 }
 A.timerOpen = () => { S.timerOpen = true; render(); tmWake(); if (TM.state === 'idle') setTimeout(() => { const el = $('#tm-purpose'); if (el && !el.value) el.focus(); }, 60); };
-A.timerClose = () => { S.timerOpen = false; render(); tmWake(); };
+A.timerClose = () => { if (EMBED === 'timer') return; S.timerOpen = false; render(); tmWake(); }; // PC画面のタイマーのパネルは閉じない
 A.timerPreset = k => { if (TM.state !== 'idle' || !TM_PRESETS[k]) return; TM.preset = k; TM.work = TM.dur = TM_PRESETS[k].work * 60; tmSave(); render(); };
 A.timerAdj = v => { if (TM.state !== 'idle') return; TM.work = TM.dur = clamp(TM.work + Number(v), 300, 3 * 3600); fx('tmadd'); tmSave(); render(); };
 A.timerStart = () => {

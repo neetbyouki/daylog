@@ -220,7 +220,7 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     check('中でノートを開くとタブがノートの名前になる', JSON.stringify(await tabs(p)) === '["*建築のアイデア"]', await tabs(p));
     await fr().click('#open'); await p.waitForTimeout(300);
     check('「新しいタブで開く」の知らせでノートのタブ', JSON.stringify(await tabs(p)) === '["建築のアイデア","*動画の台本"]', await tabs(p));
-    check('ノートのタブは ?embed=memos&note=番号', (await p.$eval('.frames iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=memos&note=nB');
+    check('ノートのタブは ?embed=notes&note=番号', (await p.$eval('.frames iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=notes&note=nB');
     await p.click('.tab:has-text("建築のアイデア")'); await p.waitForTimeout(200);
     await fr().click('#opensplit'); await p.waitForTimeout(300);
     const right = await p.$$eval('.leaf', els => els.map(e => e.dataset.leaf)).then(x => `.leaf[data-leaf="${x[1]}"]`);

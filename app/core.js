@@ -156,16 +156,18 @@ function rng(seed) { let a = hash(String(seed)); return () => { a |= 0; a = a + 
 
 /* ───────── PC画面（desk/）のパネルの中で開いたとき ───────── */
 // ?embed=画面 で開くと、その画面だけを出す（下のタブ・横のレールなし）。画面が変わったら PC画面に知らせる
-const EMBED_VIEWS = ['today', 'tasks', 'memos', 'cal', 'sky', 'settings'];
+// notes（ノートだけ）・timer（タイマーだけ）は PC画面のパネル用。スマホの画面には出さない（メモの画面の中・タスクの画面のタイマーのまま）
+const EMBED_VIEWS = ['today', 'tasks', 'memos', 'notes', 'timer', 'cal', 'sky', 'settings'];
 const EMBED = (() => { try { const v = new URLSearchParams(location.search).get('embed'); return EMBED_VIEWS.includes(v) && window.parent !== window ? v : null; } catch (e) { return null; } })();
 if (EMBED) document.documentElement.classList.add('embed');
-const EMBED_NOTE = (() => { try { const n = new URLSearchParams(location.search).get('note'); return EMBED === 'memos' && n && /^[A-Za-z0-9_-]{1,60}$/.test(n) ? n : null; } catch (e) { return null; } })();
+const EMBED_NOTE = (() => { try { const n = new URLSearchParams(location.search).get('note'); return (EMBED === 'memos' || EMBED === 'notes') && n && /^[A-Za-z0-9_-]{1,60}$/.test(n) ? n : null; } catch (e) { return null; } })();
 // 描くたびに：いま出している画面（ノートなら note:番号）と、ノートの名前の一覧が変わっていたら PC画面に知らせる
 const deskLast = { item: null, notes: null };
 function deskSync() {
   if (!EMBED) return;
   const missing = S.nOpen && S.loaded && S.loaded.notes && !S.notes[S.nOpen];
-  const item = S.view === 'memos' && S.nOpen && !missing ? 'note:' + S.nOpen : 'view:' + S.view;
+  const memoItem = () => (S.memoTab === 'notes' || (S.memoTab === 'fav' && EMBED === 'notes') ? 'view:notes' : 'view:memos');
+  const item = S.view === 'memos' && S.nOpen && !missing ? 'note:' + S.nOpen : EMBED === 'timer' && S.timerOpen ? 'view:timer' : S.view === 'memos' ? memoItem() : 'view:' + S.view;
   if (item !== deskLast.item) { deskLast.item = item; toDesk({ type: 'item', item }); }
   if (S.loaded && S.loaded.notes) { const list = liveNotes().map(n => [n.id, String(n.title || '').slice(0, 80)]); const k = JSON.stringify(list); if (k !== deskLast.notes) { deskLast.notes = k; toDesk({ type: 'notes', list }); } }
 }
@@ -173,7 +175,7 @@ const toDesk = msg => { if (EMBED) try { window.parent.postMessage({ src: 'daylo
 
 /* ───────── 状態 ───────── */
 const S = {
-  view: EMBED || 'today', ready: false, fatal: null, owner: false,
+  view: EMBED === 'notes' ? 'memos' : EMBED === 'timer' ? 'tasks' : EMBED || 'today', ready: false, fatal: null, owner: false,
   db: null, mcp: null, sample: null, user: null,
   loaded: { settings: false, days: false, tasks: false, goals: false, memos: false, notes: false, nfolders: false, pc: false, reviews: false, notify: false, meta: false },
   settings: { ...DEFAULTS }, days: {}, tasks: {}, memos: {}, notes: {}, nfolders: {}, goals: {}, pc: {}, reviews: {}, notify: {}, meta: {},
@@ -183,6 +185,8 @@ const S = {
   review: { kind: 'week', anchor: logicalDate() }, cal: { mode: 'week', anchor: logicalDate(), sel: null }, calCache: {}, calSheet: null, pcStatus: 'unknown', lastDay: logicalDate(), dailyDone: false,
 };
 // PC画面でノートのタブとして開いたときは、そのノートを開いた状態で始める（ノートが読み込まれたら出る）
+if (EMBED === 'notes') S.memoTab = 'notes';
+if (EMBED === 'timer') S.timerOpen = true;
 if (EMBED_NOTE) { S.nOpen = EMBED_NOTE; S.memoTab = 'notes'; }
 
 window.__daylogState = S;

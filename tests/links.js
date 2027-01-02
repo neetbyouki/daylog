@@ -1,5 +1,5 @@
 // ノートのリンク（Phase 3・2027-01-02）：[[ で候補・選んでリンク・新規ノート・押して移動・バックリンク・名前の変更に追従・消したノート・行頭の記号
-// PC画面の中（?embed=memos&note=番号）：最初からそのノート・PC画面への知らせ（item・notes・open）
+// PC画面の中（?embed=notes&note=番号）：最初からそのノート・PC画面への知らせ（item・notes・open）
 const { chromium } = require('playwright');
 const fs = require('fs'); const vm = require('vm');
 const { D, at, seedDocs } = require('./common');
@@ -117,10 +117,10 @@ const endOfBody = p => p.evaluate(() => { const b = document.querySelector('#ne-
   }
   {
     // PC画面の中
-    const HOST = `<!doctype html><meta charset="utf-8"><body style="margin:0"><iframe id="f" src="/?embed=memos&note=nA" style="border:0;width:100vw;height:100vh"></iframe><script>window.got = []; addEventListener('message', e => window.got.push(e.data));</script>`;
+    const HOST = `<!doctype html><meta charset="utf-8"><body style="margin:0"><iframe id="f" src="/?embed=notes&note=nA" style="border:0;width:100vw;height:100vh"></iframe><script>window.got = []; addEventListener('message', e => window.got.push(e.data));</script>`;
     const { p, ctx, errs } = await open(b, { url: 'https://claude.test/host', host: HOST });
-    const f = p.frames().find(x => x.url().includes('embed=memos'));
-    check('?embed=memos&note=nA で最初からそのノート', (await f.textContent('#ne-body')).startsWith('建築のアイデア'));
+    const f = p.frames().find(x => x.url().includes('embed=notes'));
+    check('?embed=notes&note=nA で最初からそのノート', (await f.textContent('#ne-body')).startsWith('建築のアイデア'));
     const got = await p.evaluate(() => window.got);
     check('PC画面に「note:nA」を知らせる', got.some(m => m.type === 'item' && m.item === 'note:nA'), got.filter(m => m.type === 'item'));
     const nl = got.filter(m => m.type === 'notes').pop();
@@ -134,7 +134,7 @@ const endOfBody = p => p.evaluate(() => { const b = document.querySelector('#ne-
     await f.click('#ne-body a.nlink[data-note="nB"]'); await p.waitForTimeout(400);
     check('ふつうに押すとこの中で移り、PC画面に note:nB を知らせる', (await f.textContent('#ne-body')).startsWith('動画の台本') && (await p.evaluate(() => window.got)).some(m => m.type === 'item' && m.item === 'note:nB'));
     await f.click('.ne-back'); await p.waitForTimeout(300);
-    check('ノートを閉じると view:memos を知らせる', (await p.evaluate(() => window.got)).filter(m => m.type === 'item').pop().item === 'view:memos');
+    check('ノートを閉じると view:notes を知らせる', (await p.evaluate(() => window.got)).filter(m => m.type === 'item').pop().item === 'view:notes');
     check('ページのエラーなし（PC画面の中）', errs.length === 0, errs);
     await ctx.close();
   }
