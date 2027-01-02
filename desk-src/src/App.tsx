@@ -5,7 +5,7 @@ import { Sidebar } from './Sidebar';
 import { Layout } from './Layout';
 import { Menu, type MenuState } from './Menu';
 import { Palette } from './Palette';
-import { item, viewItem } from './items';
+import { NOTES_EVENT, isItem, item, itemSrc, setNoteTitles, viewItem } from './items';
 import { curWs, findLeaf, isFresh, leafOfTab, leaves, loadUi, saveUi, useDesk, SIDE_MAX, SIDE_MIN, type Tab, type Ui } from './store';
 
 const APP_URL = '../';           // 今の Daylog（Web版）
@@ -36,7 +36,10 @@ export function App() {
   const bodies = useRef(new Map<string, HTMLDivElement>());
   const stage = useRef<HTMLDivElement>(null);
   const [authed] = useState(hasSession);
+  const [, setNotesVer] = useState(0);
+  useEffect(() => { const on = () => setNotesVer(v => v + 1); addEventListener(NOTES_EVENT, on); return () => removeEventListener(NOTES_EVENT, on); }, []);
   const ws = curWs(desk);
+  const deskRef = useRef(desk); deskRef.current = desk;
   const ls = leaves(ws.root);
 
   const setSide = useCallback((u: Partial<Ui>, save = true) => setUi(p => { const n = { ...p, ...u }; if (save) saveUi(n); return n; }), []);
@@ -88,13 +91,18 @@ export function App() {
       if (e.origin !== location.origin || !e.data || e.data.src !== 'daylog') return;
       const tid = tidOfWin(e.source); if (!tid) return;
       if (e.data.type === 'view') { const it = viewItem(String(e.data.view)); if (it) dispatch({ t: 'navigated', tid, item: it }); }
+      if (e.data.type === 'item' && isItem(e.data.item)) dispatch({ t: 'navigated', tid, item: e.data.item });
+      if (e.data.type === 'notes') setNoteTitles(e.data.list);
+      if (e.data.type === 'open' && isItem(e.data.item)) {
+        const l = leafOfTab(curWs(deskRef.current).root, tid); if (l) dispatch({ t: 'focus', leaf: l.id });
+        dispatch(e.data.split ? { t: 'openSplit', item: e.data.item } : { t: 'open', item: e.data.item, newTab: true });
+      }
       if (e.data.type === 'key') keyRef.current(String(e.data.key), !!e.data.shift, !!e.data.alt);
     };
     addEventListener('message', on); return () => removeEventListener('message', on);
   }, [dispatch]);
 
   // パネルの中を押したら、そのパネルを選ぶ（iframe の中の押下は外に届かないので、フォーカスの移り先で見る）
-  const deskRef = useRef(desk); deskRef.current = desk;
   useEffect(() => {
     const on = () => setTimeout(() => {
       const a = document.activeElement; if (!(a instanceof HTMLIFrameElement)) return;
@@ -150,12 +158,12 @@ export function App() {
           <Layout key={ws.id} root={ws.root} focus={ws.focus} canRestore={desk.closed.length > 0} dispatch={dispatch} onMenu={setMenu} bodyRef={bodyRef} />
           <div className="frames">
             {allTabs.filter(t => alive.includes(t.tid)).map(t => {
-              if (!srcView.current.has(t.tid)) srcView.current.set(t.tid, item(t.item)!.view);
+              if (!srcView.current.has(t.tid)) srcView.current.set(t.tid, itemSrc(item(t.item)!));
               const leafId = shown.get(t.tid); const r = leafId ? rects[leafId] : undefined;
               return (
                 <iframe key={t.tid} title={item(t.item)?.title} hidden={!r} data-tid={t.tid}
                   style={r ? { left: r.x, top: r.y, width: r.w, height: r.h } : undefined}
-                  src={`${APP_URL}?embed=${srcView.current.get(t.tid)}`}
+                  src={`${APP_URL}${srcView.current.get(t.tid)}`}
                   onLoad={e => patchOld(e.currentTarget)}
                   ref={el => { if (el) frames.current.set(t.tid, el); else frames.current.delete(t.tid); }} />
               );

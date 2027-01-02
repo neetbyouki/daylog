@@ -93,6 +93,7 @@ const LU = {
   'chevron-left': '<path d="m15 18-6-6 6-6"/>',
   'star': '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   'folder': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   'files': '<path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/>',
   'trash-2': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   'square-pen': '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
@@ -158,6 +159,16 @@ function rng(seed) { let a = hash(String(seed)); return () => { a |= 0; a = a + 
 const EMBED_VIEWS = ['today', 'tasks', 'memos', 'cal', 'sky', 'settings'];
 const EMBED = (() => { try { const v = new URLSearchParams(location.search).get('embed'); return EMBED_VIEWS.includes(v) && window.parent !== window ? v : null; } catch (e) { return null; } })();
 if (EMBED) document.documentElement.classList.add('embed');
+const EMBED_NOTE = (() => { try { const n = new URLSearchParams(location.search).get('note'); return EMBED === 'memos' && n && /^[A-Za-z0-9_-]{1,60}$/.test(n) ? n : null; } catch (e) { return null; } })();
+// 描くたびに：いま出している画面（ノートなら note:番号）と、ノートの名前の一覧が変わっていたら PC画面に知らせる
+const deskLast = { item: null, notes: null };
+function deskSync() {
+  if (!EMBED) return;
+  const missing = S.nOpen && S.loaded && S.loaded.notes && !S.notes[S.nOpen];
+  const item = S.view === 'memos' && S.nOpen && !missing ? 'note:' + S.nOpen : 'view:' + S.view;
+  if (item !== deskLast.item) { deskLast.item = item; toDesk({ type: 'item', item }); }
+  if (S.loaded && S.loaded.notes) { const list = liveNotes().map(n => [n.id, String(n.title || '').slice(0, 80)]); const k = JSON.stringify(list); if (k !== deskLast.notes) { deskLast.notes = k; toDesk({ type: 'notes', list }); } }
+}
 const toDesk = msg => { if (EMBED) try { window.parent.postMessage({ src: 'daylog', ...msg }, location.origin); } catch (e) {} };
 
 /* ───────── 状態 ───────── */
@@ -171,6 +182,8 @@ const S = {
   openTask: null, sky: { level: 'month', month: monthKey(logicalDate()), day: logicalDate(), year: Number(logicalDate().slice(0, 4)), sel: null },
   review: { kind: 'week', anchor: logicalDate() }, cal: { mode: 'week', anchor: logicalDate(), sel: null }, calCache: {}, calSheet: null, pcStatus: 'unknown', lastDay: logicalDate(), dailyDone: false,
 };
+// PC画面でノートのタブとして開いたときは、そのノートを開いた状態で始める（ノートが読み込まれたら出る）
+if (EMBED_NOTE) { S.nOpen = EMBED_NOTE; S.memoTab = 'notes'; }
 
 window.__daylogState = S;
 /* ───────── 書き込み ───────── */
@@ -483,7 +496,7 @@ function paintNow() {
   if (changedMain) afterMain(); 
   else if (S.view === 'memos' && S.nOpen) NE.sync();
   else if (S.view === 'sky' && galaxyOk() && $('#gx-host')) window.DaylogGalaxy.attach($('#gx-host'), galaxyApi());
-  fxAfter();
+  fxAfter(); deskSync();
 }
 function captureFocus() {
   const a = document.activeElement; if (!a || !a.id) return null;

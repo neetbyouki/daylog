@@ -13,6 +13,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const STUB = `<!doctype html><meta charset="utf-8"><body style="background:#000;color:#fff"><h1 id="v"></h1><button id="go">go</button><script>
 const v = new URLSearchParams(location.search).get('embed'); document.getElementById('v').textContent = v;
 document.getElementById('go').onclick = () => parent.postMessage({ src: 'daylog', type: 'view', view: 'settings' }, location.origin);
+const P = m => parent.postMessage(Object.assign({ src: 'daylog' }, m), location.origin);
+for (const [id, m] of [['notes', { type: 'notes', list: [['nA', '建築のアイデア'], ['nB', '動画の台本']] }], ['note', { type: 'item', item: 'note:nA' }], ['open', { type: 'open', item: 'note:nB' }], ['opensplit', { type: 'open', item: 'note:nA', split: true }]]) { const b = document.createElement('button'); b.id = id; b.textContent = id; b.onclick = () => P(m); document.body.appendChild(b); }
 addEventListener('keydown', e => { if (e.ctrlKey && e.key !== 'Control' && e.key !== 'Shift') { e.preventDefault(); parent.postMessage({ src: 'daylog', type: 'key', key: e.key.length === 1 ? e.key.toLowerCase() : e.key, shift: e.shiftKey }, location.origin); } });
 </script>`;
 
@@ -207,6 +209,30 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     check('Phase 1 の保存を引き継ぐ（タブ・固定・選択）', JSON.stringify(await tabs(p)) === '["^タスク","*メモ"]', await tabs(p));
     check('Phase 1 のピン留め・閉じたタブも引き継ぐ', (await p.textContent('.sb-sec[aria-label="ピン留め"]')).includes('カレンダー') && !!(await p.$('.sb-foot .sb-row:has-text("閉じたタブを開く")')));
     check('引き継いだワークスペースの名前は「メイン」', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン');
+    await ctx.close();
+  }
+
+  // ───── Phase 3：ノートのタブ ─────
+  {
+    const { ctx, p, errs } = await shell(b);
+    const fr = () => p.frames().find(f => f.url().endsWith('?embed=today'));
+    await fr().click('#notes'); await fr().click('#note'); await p.waitForTimeout(200);
+    check('中でノートを開くとタブがノートの名前になる', JSON.stringify(await tabs(p)) === '["*建築のアイデア"]', await tabs(p));
+    await fr().click('#open'); await p.waitForTimeout(300);
+    check('「新しいタブで開く」の知らせでノートのタブ', JSON.stringify(await tabs(p)) === '["建築のアイデア","*動画の台本"]', await tabs(p));
+    check('ノートのタブは ?embed=memos&note=番号', (await p.$eval('.frames iframe:not([hidden])', f => f.getAttribute('src'))) === '../?embed=memos&note=nB');
+    await p.click('.tab:has-text("建築のアイデア")'); await p.waitForTimeout(200);
+    await fr().click('#opensplit'); await p.waitForTimeout(300);
+    const right = await p.$$eval('.leaf', els => els.map(e => e.dataset.leaf)).then(x => `.leaf[data-leaf="${x[1]}"]`);
+    check('「右に開く」の知らせで右に分割', (await p.$$('.leaf')).length === 2 && JSON.stringify(await tabs(p, right)) === '["*建築のアイデア"]', await tabs(p, right));
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('Control+k'); await p.keyboard.type('動画'); await p.waitForTimeout(100);
+    check('コマンド検索でノートが出る', (await p.$$eval('.pal li', es => es.map(e => e.textContent))).some(t => t.includes('動画の台本') && t.includes('ノート')));
+    await p.keyboard.press('Escape');
+    check('最近の項目にノートの名前', (await p.$$eval('.sb-recent .sb-l', es => es.map(e => e.textContent))).includes('動画の台本'));
+    await p.reload(); await p.waitForTimeout(800);
+    check('読み直してもノートのタブの名前が残る（中が知らせる前）', (await tabs(p)).some(t => t.includes('建築のアイデア')) && (await tabs(p)).some(t => t.includes('動画の台本')), await tabs(p));
+    check('ページのエラーなし（ノート）', errs.length === 0, errs);
     await ctx.close();
   }
   {

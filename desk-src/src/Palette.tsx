@@ -1,7 +1,7 @@
 // コマンド検索（Ctrl+K）：画面・開いているタブ・操作をまとめて探して実行する
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, PanelLeft, RotateCcw, X, ListX, Columns2, Rows2, SquareX, LayoutGrid, Plus, type LucideIcon } from 'lucide-react';
-import { ITEMS, item } from './items';
+import { Search, FileText, PanelLeft, RotateCcw, X, ListX, Columns2, Rows2, SquareX, LayoutGrid, Plus, type LucideIcon } from 'lucide-react';
+import { ITEMS, item, noteList } from './items';
 import { curWs, findLeaf, leaves, type Act, type Desk } from './store';
 
 interface Cmd { id: string; label: string; hint: string; icon: LucideIcon; run: () => void }
@@ -20,6 +20,7 @@ export function Palette({ desk, dispatch, onClose, onToggleSide }: { desk: Desk;
       ...ls.flatMap((l, n) => l.tabs.map(t => { const it = item(t.item)!; return { id: 'tab:' + t.tid, label: it.title, hint: ls.length > 1 ? `パネル ${n + 1}` : 'タブ', icon: it.icon, run: () => dispatch({ t: 'activate', tid: t.tid }) }; })),
       ...ITEMS.map(it => ({ id: 'open:' + it.id, label: it.title + 'を開く', hint: '画面', icon: it.icon, run: () => dispatch({ t: 'open', item: it.id }) })),
       ...desk.wss.filter(w => w.id !== desk.cur).map(w => ({ id: 'ws:' + w.id, label: w.name, hint: 'ワークスペース', icon: LayoutGrid, run: () => dispatch({ t: 'wsSwitch', id: w.id }) })),
+      ...noteList().map(n => ({ id: 'note:' + n.id, label: n.title, hint: 'ノート', icon: FileText, run: () => dispatch({ t: 'open', item: n.id }) })),
       { id: 'wsnew', label: '新しいワークスペース', hint: 'ワークスペース', icon: Plus, run: () => dispatch({ t: 'wsNew' }) },
       ...(act ? [
         { id: 'splith', label: '右に分割', hint: 'Ctrl+\\', icon: Columns2, run: () => dispatch({ t: 'split', tid: act.tid, dir: 'h' }) },

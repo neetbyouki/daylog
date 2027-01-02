@@ -49,6 +49,7 @@
 ### データ
 - 表 `public.docs`（user_id, collection, id, data jsonb）に「コレクション／ドキュメント」の形。行ごとの鍵（RLS）で本人の行だけ
 - 主なコレクション：`days/<YYYY-MM-DD>`（その日の全部：entries・mode・promises・close・shutdown（PCの自動シャットダウンの記録）・evsnap…）、`tasks`、`goals`、`memos`、`notes`、`settings/main`、`pc/<日付>`、`meta/*`
+- ノートの本文（`notes/*` の html）は決まった形だけ（`noteClean`）。ノートへのリンクは `<a data-note="番号">名前</a>`（番号でつなぐので、名前を変えても切れない。バックリンクは html から数える）
 - 書くときは `patchDay(d, { キー: 値 })`（変えたキーだけ送る。サーバーの docs_merge が足し合わせる）。days をまるごと書きかえない
 - チャットの Claude 用に、読む表 `readable.*` と操作の関数 `ops.*` がある（外には公開していない）
 - 新しいアカウントの登録はデータベースのトリガーで止めている（持ち主だけ）

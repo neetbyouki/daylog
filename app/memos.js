@@ -15,6 +15,7 @@ const MI = {
   compose: lu('square-pen', 20, { sw: 1.75 }),
   img: lu('image', 16, { sw: 1.75 }),
   search: lu('search', 16),
+  note: lu('file-text', 16, { sw: 1.75 }),
 };
 const liveNotes = () => Object.values(S.notes).filter(n => !n.trashed && !n.local);
 const trashNotes = () => Object.values(S.notes).filter(n => n.trashed);
@@ -123,6 +124,7 @@ A.memoToTask = id => { const m = S.memos[id]; if (!m) return; const tid = uid();
 /* ── ノートを書く画面（太字・下線・斜体・取り消し線・見出し・リスト・チェックリスト・画像）
    画面の描き直しで消えないよう、この部分だけは自分で持っている要素を #ne-host に差し込む ── */
 const NOTE_TAGS = { B: 'b', STRONG: 'b', U: 'u', INS: 'u', I: 'i', EM: 'i', S: 's', STRIKE: 's', DEL: 's', BR: 'br', DIV: 'div', P: 'div', SECTION: 'div', ARTICLE: 'div', HEADER: 'div', FOOTER: 'div', PRE: 'div', TR: 'div', UL: 'ul', OL: 'ol', LI: 'li', H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h3', H5: 'h3', H6: 'h3', BLOCKQUOTE: 'blockquote' };
+const NOTE_ID = /^[A-Za-z0-9_-]{1,60}$/;
 const NOTE_SKIP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'TEMPLATE', 'NOSCRIPT', 'TITLE', 'META', 'LINK', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'VIDEO', 'AUDIO', 'CANVAS']);
 // 許した形だけを残す（貼り付け・保存・読み込みのたびに通す）。画像は data-blob の番号だけ（withSrc のときだけ表示用の中身も残す）
 function noteClean(root, withSrc) {
@@ -131,6 +133,8 @@ function noteClean(root, withSrc) {
     for (const c of n.childNodes) {
       if (c.nodeType === 3) { out.push(esc(c.nodeValue)); continue; }
       if (c.nodeType !== 1 || NOTE_SKIP.has(c.tagName)) continue;
+      // ノートへのリンク：ノートの番号（data-note）と、その時の名前だけを残す。ふつうのリンクは文字だけ
+      if (c.tagName === 'A') { const id = c.getAttribute('data-note'); if (id && NOTE_ID.test(id)) out.push(`<a data-note="${id}">${esc(c.textContent.replace(/\s+/g, ' ').trim().slice(0, 120))}</a>`); else walk(c); continue; }
       if (c.tagName === 'IMG') {
         const b = c.getAttribute('data-blob');
         if (b && /^[A-Za-z0-9_-]{1,40}$/.test(b)) { const src = withSrc && /^data:image\//.test(c.getAttribute('src') || '') ? ` src="${c.getAttribute('src')}"` : ''; out.push(`<img data-blob="${b}" alt=""${src}>`); }
@@ -205,6 +209,8 @@ const NE = (() => {
       <div class="ne-tools" role="toolbar" aria-label="書式">${TOOLS}</div>
       <div class="ne-meta"></div>
       <div class="ne-body" id="ne-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="ノートの本文" ></div>
+      <div class="ne-bl" hidden></div>
+      <div class="ne-lk" role="listbox" aria-label="リンクするノート" hidden></div>
       <input type="file" accept="image/*" multiple hidden class="ne-file">`;
     const body = el.querySelector('.ne-body');
     // 書式ボタン：押しても本文の選択が外れないよう、押した瞬間の動きを止める
@@ -219,11 +225,28 @@ const NE = (() => {
       else if (m === 'copy') { const t = noteText(clean()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('文字だけコピー'), () => toast('コピー失敗')); E.menu = false; menu(); }
       else if (m === 'del') { E.menu = false; menu(); A.noteTrash(E.id); }
     });
-    body.addEventListener('input', () => { firstLine(); E.dirty = true; status('…'); clearTimeout(E.timer); E.timer = setTimeout(flush, 700); syncTools(); });
-    body.addEventListener('blur', () => flush());
+    body.addEventListener('input', e => { firstLine(); if (e.inputType === 'insertText' && e.data === ' ') mdShortcut(); E.dirty = true; status('…'); clearTimeout(E.timer); E.timer = setTimeout(flush, 700); syncTools(); lkUpdate(); });
+    body.addEventListener('blur', () => { flush(); setTimeout(() => { if (document.activeElement !== body) lkClose(); }, 0); });
     body.addEventListener('keydown', e => {
+      if (L.open) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); L.sel = (L.sel + (e.key === 'ArrowDown' ? 1 : -1) + L.items.length) % Math.max(1, L.items.length); lkPaint(); return; }
+        if ((e.key === 'Enter' || e.key === 'Tab') && L.items.length && !e.isComposing) { e.preventDefault(); lkPick(L.sel); return; }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); lkClose(); return; }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); flush(); }
     });
+    body.addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) lkUpdate(); });
+    // リンクを押したらそのノートへ（PC画面の中では Ctrl で新しいタブ、Ctrl+Shift で右に分割）
+    const go = (id, e) => {
+      const n = S.notes[id]; if (!n || n.trashed) { toast('ノートなし（削除済み）'); return; }
+      flush(); if (EMBED && (e.ctrlKey || e.metaKey)) { toDesk({ type: 'open', item: 'note:' + id, split: e.shiftKey }); return; }
+      A.noteOpen(id);
+    };
+    body.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-note]'); if (!a || !body.contains(a)) return; e.preventDefault(); go(a.dataset.note, e); });
+    el.querySelector('.ne-bl').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b) go(b.dataset.note, e); });
+    const lk = el.querySelector('.ne-lk');
+    lk.addEventListener('pointerdown', e => e.preventDefault()); // 押しても本文のカーソルを動かさない
+    lk.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) lkPick(Number(b.dataset.i)); });
     // チェックリストの四角を押したら、チェックを付け外し
     body.addEventListener('click', e => {
       const li = e.target.closest && e.target.closest('ul.ck > li'); if (!li || !body.contains(li)) return;
@@ -245,6 +268,86 @@ const NE = (() => {
     el.querySelector('.ne-file').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addImages(files); });
     document.addEventListener('selectionchange', () => { if (E.el && E.el.isConnected && document.activeElement === body) { syncTools(); saveRange(); } });
     return el;
+  }
+
+  // ── ノートへのリンク：[[ と打つと候補。選ぶとノートの番号でつなぐ（名前を変えてもリンクは切れない）
+  const L = { open: false, items: [], sel: 0, node: null, start: 0, end: 0, q: '' };
+  function lkQuery() { // カーソルの前の [[ から後ろの文字
+    const s = getSelection(), body = E.el.querySelector('.ne-body'); if (!s.rangeCount || !s.isCollapsed) return null;
+    const n = s.anchorNode; if (!n || n.nodeType !== 3 || !body.contains(n)) return null;
+    const before = n.nodeValue.slice(0, s.anchorOffset); const i = before.lastIndexOf('[['); if (i < 0) return null;
+    const q = before.slice(i + 2); if (/[\]\n]/.test(q) || q.length > 60) return null;
+    return { node: n, start: i, end: s.anchorOffset, q };
+  }
+  function lkUpdate() {
+    const m = lkQuery(); if (!m) { lkClose(); return; }
+    const was = L.open && L.q === m.q; Object.assign(L, m, { open: true });
+    const ql = m.q.trim().toLowerCase();
+    const list = liveNotes().filter(n => n.id !== E.id && (n.title || '').trim() && (!ql || n.title.toLowerCase().includes(ql)))
+      .sort((a, b) => (ql ? (a.title.toLowerCase().startsWith(ql) ? 0 : 1) - (b.title.toLowerCase().startsWith(ql) ? 0 : 1) : 0) || byFavNew(a, b)).slice(0, 8);
+    L.items = list.map(n => ({ id: n.id, title: n.title }));
+    if (ql && !list.some(n => n.title.trim().toLowerCase() === ql)) L.items.push({ id: null, title: m.q.trim().slice(0, 80) });
+    if (!was) L.sel = 0; L.sel = Math.min(L.sel, Math.max(0, L.items.length - 1));
+    lkPaint();
+  }
+  function lkPaint() {
+    const lk = E.el.querySelector('.ne-lk'); lk.hidden = !L.open; if (!L.open) return;
+    lk.innerHTML = L.items.length ? L.items.map((it, i) => `<button type="button" role="option" class="ne-lk-i${it.id ? '' : ' new'}" data-i="${i}" aria-selected="${i === L.sel}">${it.id ? MI.note || '' : MI.plus}<span>${it.id ? esc(it.title) : '新規ノート：' + esc(it.title)}</span></button>`).join('') : '<div class="ne-lk-none">該当なし</div>';
+    // カーソルのすぐ下に出す（画面の外にはみ出さない）
+    let r = null; try { const rg = document.createRange(); rg.setStart(L.node, L.start); rg.setEnd(L.node, L.end); r = rg.getBoundingClientRect(); } catch (_) {}
+    if (!r || (!r.width && !r.height)) r = E.el.querySelector('.ne-body').getBoundingClientRect();
+    const w = Math.min(320, innerWidth - 16); const h = lk.offsetHeight || 200;
+    lk.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; lk.style.width = w + 'px';
+    lk.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    const on = lk.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function lkClose() { if (!L.open) return; L.open = false; L.items = []; const lk = E.el && E.el.querySelector('.ne-lk'); if (lk) lk.hidden = true; }
+  function lkPick(i) {
+    const it = L.items[i]; if (!it || !L.node || !L.node.isConnected) { lkClose(); return; }
+    let id = it.id; const title = it.title;
+    if (!id) { // 新しいノートを作って、名前（1行目）だけ入れておく
+      id = 'n' + uid(); const now = Date.now(); const html = `<div>${esc(title)}</div>`;
+      const nn = { id, folder: (S.notes[E.id] || {}).folder || null, html, text: title, title, createdAt: now, updatedAt: now };
+      S.notes[id] = nn; putDoc('notes/' + id, nn);
+    }
+    // [[… を消して、その場所にリンクと空白を置く（insertHTML だと行の外に出ることがあるので、自分で置く）
+    const node = L.node, end = Math.min(L.end, node.nodeValue.length);
+    const after = node.splitText(end); node.nodeValue = node.nodeValue.slice(0, L.start);
+    const a = document.createElement('a'); a.dataset.note = id; a.textContent = title;
+    const sp = document.createTextNode('\u00a0');
+    after.parentNode.insertBefore(a, after); after.parentNode.insertBefore(sp, after);
+    const r = document.createRange(); r.setStart(sp, 1); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    lkClose(); links(); E.dirty = true; flush();
+  }
+  // リンクの見た目：押せるかたまりにして、名前は今のノートの名前にそろえる。消したノートへのリンクは薄く
+  function links() {
+    const body = E.el.querySelector('.ne-body');
+    body.querySelectorAll('a[data-note]').forEach(a => {
+      const n = S.notes[a.dataset.note]; const dead = !n || !!n.trashed;
+      a.setAttribute('contenteditable', 'false'); a.className = 'nlink' + (dead ? ' dead' : ''); a.setAttribute('role', 'link');
+      a.title = dead ? '削除済みのノート' : '';
+      if (!dead && n.title && a.textContent !== n.title) a.textContent = n.title;
+    });
+  }
+  // このノートへリンクしているノート
+  function backlinks() {
+    const box = E.el.querySelector('.ne-bl'); const pat = `data-note="${E.id}"`;
+    const list = liveNotes().filter(n => n.id !== E.id && String(n.html || '').includes(pat)).sort(byFavNew);
+    box.hidden = !list.length;
+    box.innerHTML = list.length ? `<div class="ne-bl-h">バックリンク<span class="ne-bl-n">${list.length}</span></div>` + list.map(n => `<button type="button" class="ne-bl-r" data-note="${n.id}"><span class="ne-bl-t">${esc(n.title || '無題')}</span><span class="ne-bl-w">${esc(noteWhen(n.updatedAt || n.createdAt))}</span></button>`).join('') : '';
+  }
+  // 行の頭の記号：「# 」見出し、「- 」「* 」箇条書き、「[] 」チェックリスト（1行目＝名前の行は除く）
+  function mdShortcut() {
+    const body = E.el.querySelector('.ne-body'); const b = blockOf();
+    if (!b || b.tagName !== 'DIV' || b.closest('ul,ol') || b === body.firstElementChild) return;
+    const c = { '# ': 'h2', '- ': 'ul', '* ': 'ul', '[] ': 'ck', '[ ] ': 'ck' }[b.textContent.replace(/\u00a0/g, ' ')];
+    if (!c) return;
+    // 自分で置きかえる（ブラウザの命令だと、すぐ上のリストにくっついてしまうため）
+    const el = document.createElement(c === 'h2' ? 'h2' : 'ul'); if (c === 'ck') el.className = 'ck';
+    const at = c === 'h2' ? el : el.appendChild(document.createElement('li')); at.innerHTML = '<br>';
+    b.replaceWith(el);
+    const r = document.createRange(); r.setStart(at, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    syncTools(); saveRange();
   }
   // 1行目はタイトルの大きさで見せる。1行目が囲まれていない文字のときは div で包む（カーソルの位置はそのまま）
   const INLINE = /^(B|U|I|S|SPAN|BR|STRONG|EM|FONT)$/;
@@ -336,7 +439,7 @@ const NE = (() => {
     const fav = E.el.querySelector('.ne-fav'), pop = n.fav ? fxc('star' + E.id, 'pop') : ''; fav.className = 'mstar ne-fav' + (n.fav ? ' on' : '') + pop; fav.innerHTML = `<span class="mi">${n.fav ? MI.star : MI.starO}</span>${pop ? BURST : ''}`; fav.setAttribute('aria-pressed', String(!!n.fav)); fav.setAttribute('aria-label', n.fav ? 'お気に入りから外す' : 'お気に入りにする');
     const from = S.nFolder && S.nFolder !== 'all' && S.nFolder !== 'trash' ? folderName(S.nFolder) : S.nFolder === 'all' ? 'すべて' : S.memoTab === 'fav' ? '★' : 'ノート';
     E.el.querySelector('.ne-fn').textContent = from || 'ノート';
-    meta();
+    meta(); backlinks();
   }
   function meta() { const n = S.notes[E.id]; if (!n || !E.el) return; const t = n.updatedAt || n.createdAt; E.el.querySelector('.ne-meta').textContent = `${t ? new Date(t).toLocaleString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${n.folder ? '・' + folderName(n.folder) : ''}`; }
   function menu() {
@@ -347,7 +450,7 @@ const NE = (() => {
   }
   function load() {
     const n = S.notes[E.id]; const body = E.el.querySelector('.ne-body');
-    body.innerHTML = noteClean(noteParse(n.html || ''), false) || '<div><br></div>'; firstLine(); fillBlobs(body);
+    body.innerHTML = noteClean(noteParse(n.html || ''), false) || '<div><br></div>'; firstLine(); fillBlobs(body); links(); lkClose();
     try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (_) {}
     E.imgs = new Set(n.imgs || []); E.dirty = false; E.loadedAt = n.updatedAt || 0; E.menu = false; menu(); top(); status('');
   }
@@ -363,13 +466,13 @@ const NE = (() => {
       if (!E.el || !E.id || !E.el.isConnected) return;
       const n = S.notes[E.id]; if (!n || n.trashed) { E.id = null; S.nOpen = null; render(); return; }
       if ((n.updatedAt || 0) > E.loadedAt && !E.dirty && document.activeElement !== E.el.querySelector('.ne-body')) load();
-      else top();
+      else { top(); if (document.activeElement !== E.el.querySelector('.ne-body')) links(); }
     },
     flush,
     unmount() { // 閉じる：まだ送っていない分を送る。何も書いていない新しいノートは消す
       if (!E.id) return; flush(); const n = S.notes[E.id];
       if (n && n.local) delete S.notes[E.id];
-      E.id = null; if (E.el) E.el.remove();
+      lkClose(); E.id = null; if (E.el) E.el.remove();
     },
     get id() { return E.id; },
   };
@@ -403,7 +506,7 @@ A.noteNew = () => {
   S.notes[id] = { id, folder: S.nFolder && S.nFolder !== 'all' && S.nFolder !== 'trash' ? S.nFolder : null, html: '', text: '', title: '', createdAt: now, updatedAt: now, local: true };
   vt('fwd'); S.nOpen = id; render();
 };
-A.noteOpen = id => { if (!S.notes[id]) return; vt('fwd'); S.nOpen = id; window.scrollTo(0, 0); render(); };
+A.noteOpen = id => { if (!S.notes[id]) return; vt('fwd'); S.nOpen = id; window.scrollTo(0, 0); render(); const h = $('#ne-host'); if (h && NE.id !== id) NE.mount(h, id); }; // ノートからノートへ（リンク）は画面の骨組みが同じなので、書く画面だけ入れかえる
 A.noteClose = () => { vt('back'); NE.unmount(); S.nOpen = null; render(); };
 A.noteTrash = id => {
   const n = S.notes[id]; if (!n) return; NE.flush();

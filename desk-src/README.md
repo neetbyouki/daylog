@@ -4,7 +4,7 @@ PC 用の画面（サイドバー・ワークスペース・分割したパネ�
 
 - 組み立て：`cd desk-src && npm install && npm run build` → `../desk/` に出る。**`desk/` も commit する**（GitHub Pages は組み立てをしないで、そのまま出す）
 - 開く場所：`https://<Pages の場所>/desk/`。幅が 760px より狭いと今の画面へ移る
-- パネルの中は今の Daylog を `../?embed=<画面>` で開く（app/core.js の `EMBED`）。中で画面が変わると `postMessage({src:'daylog', type:'view'})`、PC画面のショートカットは `type:'key'` で知らせる
+- パネルの中は今の Daylog を `../?embed=<画面>`（ノートは `&note=番号`）で開く（app/core.js の `EMBED`・`deskSync`）。中からの知らせ：`type:'item'`（今出しているもの。`view:○○` か `note:番号`）、`'notes'`（ノートの名前の一覧）、`'open'`（ノートのリンクの Ctrl+クリック＝新しいタブ、Ctrl+Shift＝右に分割）、`'key'`（PC画面のショートカット）、`'view'`（前からの形）
 - 端末に保存するもの：`daylog-desk-v2`（ワークスペース＝パネルの木（分割の向き・割合・パネルごとのタブ）、閉じたタブ・最近・ピン留め）、`daylog-desk-ui`（サイドバーの開閉と幅）。記録の中身は持たない。Phase 1 の `daylog-desk-v1` は最初に開いたときに引き継ぐ
 - パネルの中身（iframe）はパネルの木の中に置かず、上の層（`.frames`）に重ねてパネルの場所に合わせる。分割・移動・大きさの変更で読み直さないため
 - 古い版の Daylog（`EMBED` がない）がキャッシュから出ても、PC画面が下のタブを消す CSS を入れる（`patchOld`）
@@ -18,4 +18,4 @@ PC 用の画面（サイドバー・ワークスペース・分割したパネ�
 | `src/Layout.tsx` | パネルの木・境目・タブを落とす場所 |
 | `src/dnd.ts` | タブのドラッグの共有の状態 |
 | `src/Sidebar.tsx`（ワークスペースも）/ `src/TabBar.tsx`（パネルごと）/ `src/Menu.tsx` / `src/Palette.tsx` | サイドバー／タブ／右クリックメニュー／コマンド検索 |
-| `src/items.tsx` | 開けるもの（今は Daylog の画面だけ） |
+| `src/items.tsx` | 開けるもの：Daylog の画面と、ノート（`note:番号` → `?embed=memos&note=番号`）。ノートの名前は中の Daylog が `type:'notes'` で知らせ、`daylog-desk-notes` に控える |

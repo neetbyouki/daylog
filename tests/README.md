@@ -28,6 +28,7 @@ node tests/run.js promises tm # 一部だけ
 | sleepfix | 寝た時刻の手直し |
 | notes / tm | メモ・ノート／タイマー |
 | drag / motion / jitter | ドラッグ／画面の動き／左右のずれ |
+| links | ノートのリンク（[[ の候補・新規ノート・押して移動・バックリンク・名前の追従・消したノート・行頭の記号）と、PC画面の中でノートを開いたときの知らせ |
 | desk | PC画面（desk/）：サイドバー・タブ・右クリック・コマンド検索・保存と復元・分割・境目・パネルをまたぐドラッグ・ワークスペース・Phase 1 からの引っ越し、今の画面の埋め込みの形（?embed=）。先に `cd desk-src && npm run build` |
 | allday | 終日の予定 |
 | gx / gx3 | 星空の銀河 |

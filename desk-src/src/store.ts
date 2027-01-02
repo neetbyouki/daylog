@@ -148,6 +148,7 @@ export type Act =
   | { t: 'move'; tid: string; leaf: string; to: number }
   | { t: 'moveSplit'; tid: string; leaf: string; side: Side }
   | { t: 'split'; tid: string; dir: 'h' | 'v' }
+  | { t: 'openSplit'; item: ItemId }
   | { t: 'resize'; id: string; sizes: number[] }
   | { t: 'focus'; leaf: string }
   | { t: 'focusNth'; n: number }
@@ -254,6 +255,12 @@ export function reduce(d: Desk, a: Act): Desk {
       const x = locate(d, a.tid); if (!x) return d;
       const leaf = newLeaf([{ tid: uid('t'), item: x.tab.item }]);
       return putWs(d, { ...w, root: insertBeside(w.root, x.l.id, leaf, a.dir, false), focus: leaf.id });
+    }
+    case 'openSplit': {
+      // 選んでいるパネルの右に、新しいパネルで開く（ノートのリンクの Ctrl+Shift+クリック）
+      const f = findLeaf(w.root, w.focus) ?? leaves(w.root)[0];
+      const leaf = newLeaf([{ tid: uid('t'), item: a.item }]);
+      return { ...putWs(d, { ...w, root: insertBeside(w.root, f.id, leaf, 'h', false), focus: leaf.id }), recent: touch(d.recent, a.item) };
     }
     case 'resize': {
       if (a.sizes.some(s => !(s >= PANEL_MIN - 1e-6))) return d;
