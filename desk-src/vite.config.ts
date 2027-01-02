@@ -5,5 +5,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  build: { outDir: '../desk', emptyOutDir: true, target: 'es2022', sourcemap: false },
+  // ホワイトボード（Excalidraw）は BoardEditor を開いたときに読む（lazy）。最初に読むのは小さいファイルだけ
+  build: {
+    outDir: '../desk', emptyOutDir: true, target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 4000,
+  },
 });

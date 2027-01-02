@@ -1,7 +1,7 @@
 // Daylog のサービスワーカー
 // ・画面のファイルを覚えておき、電波がなくても開けるようにする（記録は store.js が端末に覚えている）
 // ・Daylogからの通知（Web Push）を受け取って出す
-const CACHE = 'daylog-shell-v73';
+const CACHE = 'daylog-shell-v74';
 const SHELL = ['./', './index.html', './boot.js', './store.js', './galaxy.js', './app/parts.json', './manifest.webmanifest', './icons/icon-192.png'];
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 self.addEventListener('install', e => {
@@ -23,6 +23,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;
+  // PC画面の組み立て済みのファイル（名前に中身の印が入っていて、変わらない）とホワイトボードの字は、覚えている方を先に使う（ホワイトボードを電波なしでも開けるように）
+  if (/\/desk\/(assets|fonts)\//.test(u.pathname)) {
+    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return r; })));
+    return;
+  }
   // 画面のファイルは新しい版を優先し、つながらないときだけ覚えている版を出す。ブラウザの控え（Pages は10分）も毎回確かめ直す（古い boot.js が残って、古い部品が読まれないように）
   // 画面を開く要求（navigate）には RequestInit を付けられないので、URL から作り直す
   const fresh = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });

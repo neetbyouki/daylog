@@ -142,3 +142,37 @@ body.resizing-v iframe, body.dragtab iframe { pointer-events: none !important; }
 .dropzone { position: absolute; inset: 0; z-index: 4; }
 .dz-hint { position: absolute; background: rgba(77,141,255,.18); border: 2px solid var(--acc); border-radius: 12px; pointer-events: none; transition: all .12s; }
 .dz-hint.center { inset: 8px; } .dz-hint.left { inset: 8px 50% 8px 8px; } .dz-hint.right { inset: 8px 8px 8px 50%; } .dz-hint.top { inset: 8px 8px 50% 8px; } .dz-hint.bottom { inset: 50% 8px 8px 8px; }
+
+/* ホワイトボード（PC画面の中で直接描く） */
+.frames .native { position: absolute; background: var(--bg); pointer-events: auto; overflow: hidden; }
+.frames .native[hidden] { display: none; }
+body.dragtab .frames .native, body.resizing .frames .native, body.resizing-v .frames .native { pointer-events: none !important; }
+.bl { height: 100%; overflow: auto; padding: 24px 32px; }
+.bl-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.bl-head h1 { font-size: 24px; font-weight: 600; margin: 0; }
+.btn-main:disabled { opacity: .4; cursor: default; }
+button.btn-main { border: 0; cursor: pointer; font: inherit; }
+.btn-sub { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--g-bd); background: var(--g-bg); color: var(--fg); position: relative; }
+.btn-sub::after { content: ""; position: absolute; inset: -4px 0; }
+@media (hover: hover) { .btn-sub:hover { background: var(--g-bg2); } }
+.bl-where { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 16px; border-radius: 16px; background: var(--g-bg); border: 1px solid var(--g-bd); box-shadow: var(--g-hi); color: var(--fg-2); margin-bottom: 24px; }
+.bl-where-l { font-size: 13px; color: var(--fg-3); }
+.bl-where-v { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-err { color: var(--danger); margin-bottom: 16px; }
+.bl-none { color: var(--fg-3); padding: 32px 0; text-align: center; }
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.bl-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 120px; padding: 16px; border-radius: 16px; background: var(--g-bg); border: 1px solid var(--g-bd); color: var(--fg-2); text-align: left; }
+@media (hover: hover) { .bl-card:hover { background: var(--g-bg2); color: var(--fg); } }
+.bl-name { color: var(--fg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; margin-top: auto; }
+.bl-when { font-size: 12px; color: var(--fg-3); }
+.bl-rename { min-height: 120px; padding: 16px; border-radius: 16px; border: 1px solid var(--acc); background: var(--g-bg); color: var(--fg); font: inherit; outline: none; }
+.bd { position: absolute; inset: 0; }
+.bd-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--fg-3); }
+.bd-top { display: flex; align-items: center; gap: 4px; }
+.bd-st { font-size: 12px; color: var(--fg-3); margin-right: 8px; white-space: nowrap; }
+.bd-st.bad { color: var(--danger); }
+.bd-b { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--fg-2); background: rgba(255,255,255,.04); position: relative; }
+.bd-b::after { content: ""; position: absolute; inset: -4px; }
+@media (hover: hover) { .bd-b:hover { background: rgba(255,255,255,.1); color: var(--fg); } }
+.toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 80; padding: 12px 20px; border-radius: 12px; background: rgba(28,28,32,.96); border: 1px solid var(--g-bd); box-shadow: 0 16px 40px -8px rgba(0,0,0,.8); color: var(--fg); font-size: 14px; }
+.empty-grid { grid-template-columns: repeat(3, 120px) !important; }

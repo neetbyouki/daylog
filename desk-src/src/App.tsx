@@ -1,10 +1,14 @@
 // PC画面のシェル：サイドバー・ワークスペース・分割したパネル・タブ。パネルの中は今の Daylog（?embed=画面）をそのまま動かす
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Layout } from './Layout';
 import { Menu, type MenuState } from './Menu';
 import { Palette } from './Palette';
+import { BoardList } from './BoardList';
+import { TOAST_EVENT } from './toast';
+// ホワイトボード（Excalidraw）は大きいので、初めて開いたときに読む
+const BoardEditor = lazy(() => import('./BoardEditor'));
 import { NOTES_EVENT, isItem, item, itemSrc, setNoteTitles, viewItem } from './items';
 import { curWs, findLeaf, isFresh, leafOfTab, leaves, loadUi, saveUi, useDesk, SIDE_MAX, SIDE_MIN, type Tab, type Ui } from './store';
 
@@ -37,6 +41,8 @@ export function App() {
   const stage = useRef<HTMLDivElement>(null);
   const [authed] = useState(hasSession);
   const [, setNotesVer] = useState(0);
+  const [toastText, setToastText] = useState('');
+  useEffect(() => { let tm: ReturnType<typeof setTimeout>; const on = (e: Event) => { setToastText(String((e as CustomEvent).detail)); clearTimeout(tm); tm = setTimeout(() => setToastText(''), 2400); }; addEventListener(TOAST_EVENT, on); return () => { removeEventListener(TOAST_EVENT, on); clearTimeout(tm); }; }, []);
   useEffect(() => { const on = () => setNotesVer(v => v + 1); addEventListener(NOTES_EVENT, on); return () => removeEventListener(NOTES_EVENT, on); }, []);
   const ws = curWs(desk);
   const deskRef = useRef(desk); deskRef.current = desk;
@@ -158,6 +164,16 @@ export function App() {
           <Layout key={ws.id} root={ws.root} focus={ws.focus} canRestore={desk.closed.length > 0} dispatch={dispatch} onMenu={setMenu} bodyRef={bodyRef} />
           <div className="frames">
             {allTabs.filter(t => alive.includes(t.tid)).map(t => {
+              const it = item(t.item)!;
+              if (it.kind === 'native') {
+                const leafId = shown.get(t.tid); const r = leafId ? rects[leafId] : undefined;
+                return (
+                  <div key={t.tid} className="native" hidden={!r} data-tid={t.tid} style={r ? { left: r.x, top: r.y, width: r.w, height: r.h } : undefined}
+                    onPointerDownCapture={() => { const l = leafOfTab(curWs(deskRef.current).root, t.tid); if (l) dispatch({ t: 'focus', leaf: l.id }); }}>
+                    {it.board ? <Suspense fallback={<div className="bd-msg">読み込み中</div>}><BoardEditor id={it.board} /></Suspense> : <BoardList dispatch={dispatch} onMenu={setMenu} />}
+                  </div>
+                );
+              }
               if (!srcView.current.has(t.tid)) srcView.current.set(t.tid, itemSrc(item(t.item)!));
               const leafId = shown.get(t.tid); const r = leafId ? rects[leafId] : undefined;
               return (
@@ -172,6 +188,7 @@ export function App() {
         </div>
       </main>
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {toastText && <div className="toast" role="status">{toastText}</div>}
       {pal && <Palette desk={desk} dispatch={dispatch} onClose={() => setPal(false)} onToggleSide={toggleSide} />}
     </div>
   );

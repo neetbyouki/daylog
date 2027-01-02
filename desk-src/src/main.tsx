@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
 
+// ホワイトボードの字（Excalidraw のフォント）は、ここ（desk/fonts）から読む
+(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = new URL('./', location.href).href;
+
 // スマホなど狭い画面は、今の Daylog の画面へ
 if (matchMedia('(max-width: 759px)').matches && !new URLSearchParams(location.search).has('force')) location.replace('../');
 else {

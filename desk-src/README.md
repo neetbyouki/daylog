@@ -19,3 +19,15 @@ PC 用の画面（サイドバー・ワークスペース・分割したパネ�
 | `src/dnd.ts` | タブのドラッグの共有の状態 |
 | `src/Sidebar.tsx`（ワークスペースも）/ `src/TabBar.tsx`（パネルごと）/ `src/Menu.tsx` / `src/Palette.tsx` | サイドバー／タブ／右クリックメニュー／コマンド検索 |
 | `src/items.tsx` | 開けるもの：Daylog の画面と、ノート（`note:番号` → `?embed=memos&note=番号`）。ノートの名前は中の Daylog が `type:'notes'` で知らせ、`daylog-desk-notes` に控える |
+
+## ホワイトボード（Phase 4）
+| ファイル | 中身 |
+|---|---|
+| `src/boards.ts` | 置き場。保存先のフォルダを選ぶと（File System Access API・Chrome／Edge）`boards/<番号>.excalidraw`・`images/<番号>.<拡張子>`・削除は `trash/`。選ぶまではブラウザの中（IndexedDB `daylog-desk`）。選んだらそこへ移す。Daylog のデータベースには送らない |
+| `src/BoardList.tsx` | 一覧（`view:boards`）。保存先・新規・名前の変更・削除 |
+| `src/BoardEditor.tsx` | 描く画面。Excalidraw 0.18 をそのまま使う（lazy。初めて開いたときに読む）。書いて 0.8 秒で保存。表・マインドマップ・PDF書き出しは「この機能はまだありません」 |
+| `public/fonts/` | Excalidraw の字（手書き風の日本語の字 Xiaolai を含む）。`EXCALIDRAW_ASSET_PATH` で desk/ から読む |
+
+- パネルの中身には2種類ある：`kind:'web'`（今の Daylog を iframe）と `kind:'native'`（PC画面の中で直接描く。ホワイトボード）。どちらも同じ「上の層」に置くので、分割・移動で作り直さない
+- `.excalidraw` は Excalidraw と同じ形なので、excalidraw.com でも開ける（画像は中に入れず images/ に置くので、そこでは画像だけ出ない）
+- フォルダの許可はブラウザを閉じると「許可待ち」に戻ることがある（Chrome の決まり）。一覧の「許可」で戻す

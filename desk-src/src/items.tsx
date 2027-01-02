@@ -1,22 +1,37 @@
 // 開けるもの：Daylog の画面と、ノート（note:番号）。ノートの名前はパネルの中の Daylog が知らせてくる（端末にも控える）
-import { Sun, CircleCheck, PenLine, Calendar, Orbit, SlidersHorizontal, FileText, type LucideIcon } from 'lucide-react';
+import { Sun, CircleCheck, PenLine, Calendar, Orbit, SlidersHorizontal, FileText, Presentation, Shapes, type LucideIcon } from 'lucide-react';
 
 export type View = 'today' | 'tasks' | 'memos' | 'cal' | 'sky' | 'settings';
-export type ItemId = `view:${View}` | `note:${string}`;
+export type ItemId = `view:${View}` | 'view:boards' | `note:${string}` | `board:${string}`;
 
-export interface ItemDef { id: ItemId; view: View; title: string; icon: LucideIcon; note?: string }
+// kind 'web' はパネルの中に今の Daylog（iframe）、'native' は PC画面の中で直接描く（ホワイトボード）
+export interface ItemDef { id: ItemId; kind: 'web' | 'native'; view: View; title: string; icon: LucideIcon; note?: string; board?: string }
 
 export const ITEMS: ItemDef[] = [
-  { id: 'view:today', view: 'today', title: '今日', icon: Sun },
-  { id: 'view:tasks', view: 'tasks', title: 'タスク', icon: CircleCheck },
-  { id: 'view:memos', view: 'memos', title: 'メモ', icon: PenLine },
-  { id: 'view:cal', view: 'cal', title: 'カレンダー', icon: Calendar },
-  { id: 'view:sky', view: 'sky', title: '星空', icon: Orbit },
-  { id: 'view:settings', view: 'settings', title: '設定', icon: SlidersHorizontal },
+  { id: 'view:today', kind: 'web', view: 'today', title: '今日', icon: Sun },
+  { id: 'view:tasks', kind: 'web', view: 'tasks', title: 'タスク', icon: CircleCheck },
+  { id: 'view:memos', kind: 'web', view: 'memos', title: 'メモ', icon: PenLine },
+  { id: 'view:cal', kind: 'web', view: 'cal', title: 'カレンダー', icon: Calendar },
+  { id: 'view:sky', kind: 'web', view: 'sky', title: '星空', icon: Orbit },
+  { id: 'view:settings', kind: 'web', view: 'settings', title: '設定', icon: SlidersHorizontal },
+  { id: 'view:boards', kind: 'native', view: 'memos', title: 'ホワイトボード', icon: Presentation },
 ];
-export const NAV_MAIN: ItemId[] = ['view:today', 'view:tasks', 'view:memos', 'view:cal', 'view:sky'];
+export const NAV_MAIN: ItemId[] = ['view:today', 'view:tasks', 'view:memos', 'view:cal', 'view:sky', 'view:boards'];
 
 const NOTE_RE = /^note:[A-Za-z0-9_-]{1,60}$/;
+const BOARD_RE = /^board:[A-Za-z0-9_-]{1,80}$/;
+// ボードの名前（ボードの一覧・ボードを開いたときに入れる）
+const BOARDS_KEY = 'daylog-desk-boards';
+let boardTitles: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(BOARDS_KEY) || '{}') || {}; } catch { return {}; } })();
+export function setBoardTitles(list: { id: string; name: string }[], replace = true) {
+  const next: Record<string, string> = replace ? {} : { ...boardTitles };
+  for (const b of list) next[b.id] = b.name;
+  if (JSON.stringify(next) === JSON.stringify(boardTitles)) return;
+  boardTitles = next;
+  try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boardTitles)); } catch { /* 控えられなくても動く */ }
+  window.dispatchEvent(new Event(NOTES_EVENT));
+}
+export const boardList = () => Object.entries(boardTitles).map(([id, title]) => ({ id: `board:${id}` as ItemId, title }));
 const TITLES_KEY = 'daylog-desk-notes';
 let titles: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(TITLES_KEY) || '{}') || {}; } catch { return {}; } })();
 export const NOTES_EVENT = 'daylog-desk-notes';
@@ -35,11 +50,12 @@ export const noteList = () => Object.entries(titles).map(([id, title]) => ({ id:
 const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const item = (id: string): ItemDef | undefined => {
   const v = BY_ID.get(id as ItemId); if (v) return v;
+  if (BOARD_RE.test(id)) { const b = id.slice(6); return { id: id as ItemId, kind: 'native', view: 'memos', board: b, title: boardTitles[b] || 'ボード', icon: Shapes }; }
   if (!NOTE_RE.test(id)) return undefined;
   const n = id.slice(5);
-  return { id: id as ItemId, view: 'memos', note: n, title: titles[n] || (n in titles ? '無題' : 'ノート'), icon: FileText };
+  return { id: id as ItemId, kind: 'web', view: 'memos', note: n, title: titles[n] || (n in titles ? '無題' : 'ノート'), icon: FileText };
 };
-export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && (BY_ID.has(id as ItemId) || NOTE_RE.test(id));
-export const viewItem = (v: string): ItemId | null => (isItem(`view:${v}`) ? (`view:${v}` as ItemId) : null);
+export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && (BY_ID.has(id as ItemId) || NOTE_RE.test(id) || BOARD_RE.test(id));
+export const viewItem = (v: string): ItemId | null => (v !== 'boards' && isItem(`view:${v}`) ? (`view:${v}` as ItemId) : null);
 // パネルの中で開く場所
 export const itemSrc = (it: ItemDef) => `?embed=${it.view}${it.note ? `&note=${encodeURIComponent(it.note)}` : ''}`;
