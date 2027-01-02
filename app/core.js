@@ -33,6 +33,7 @@ const DEFAULTS = {
   okaeri: true,
   useClaude: true,
   restQuiet: true,
+  taskDense: false,
   autoOpenBoot: true,
   autoOpenGame: true,
   bedtimeNotify: true,

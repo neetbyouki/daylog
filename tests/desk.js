@@ -1,5 +1,5 @@
 // PC画面（desk/）：サイドバー・タブ・右クリック・コマンド検索・保存と復元・パネルの中の Daylog（?embed=画面）
-// Phase 2：パネルの分割（ボタン・右クリック・ドラッグで端へ）・境目の大きさ・パネルをまたぐ移動・ワークスペース・Phase 1 の保存からの引っ越し
+// Phase 2：パネルの分割（ボタン・右クリック・ドラッグで端へ）・境目の大きさ・パネルをまたぐ移動・スペース・Phase 1 の保存からの引っ越し
 // desk/ は desk-src を組み立てたもの（cd desk-src && npm run build）。パネルの中身は作り物のページにして、シェルの動きだけを見る
 // 後半は本物の画面（claude.ai 版）を ?embed=tasks で iframe の中に開き、下のタブが消えて知らせが届くかを見る
 const { chromium } = require('playwright');
@@ -123,7 +123,7 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     await ctx.close();
   }
 
-  // ───── Phase 2：分割・ワークスペース ─────
+  // ───── Phase 2：分割・スペース ─────
   {
     const { ctx, p, errs } = await shell(b);
     const leafIds = () => p.$$eval('.leaf', els => els.map(e => e.dataset.leaf));
@@ -173,30 +173,30 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     await p.click(`.leaf >> nth=1 >> .tabs button[aria-label="パネルを閉じる"]`); await p.waitForTimeout(300);
     check('パネルを閉じる（タブは閉じたタブに入る）', (await leafIds()).length === 2);
 
-    // ワークスペース
+    // スペース
     const layoutA = JSON.stringify(await frameRects());
     await p.click('.sb-ws .sb-add'); await p.waitForTimeout(300);
-    check('新しいワークスペース（今日のタブ1つ）', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,ワークスペース 2' && JSON.stringify(await tabs(p)) === '["*今日"]' && (await leafIds()).length === 1);
-    await p.dblclick('.sb-ws .sb-row:has-text("ワークスペース 2")'); await p.fill('.sb-rename', '作業'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+    check('新しいスペース（今日のタブ1つ）', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,スペース 2' && JSON.stringify(await tabs(p)) === '["*今日"]' && (await leafIds()).length === 1);
+    await p.dblclick('.sb-ws .sb-row:has-text("スペース 2")'); await p.fill('.sb-rename', '作業'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
     check('ダブルクリックで名前を変える', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,作業');
     await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(300);
     check('戻ると分割もそのまま', (await leafIds()).length === 2 && JSON.stringify(await frameRects()) === layoutA);
     await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
     await p.keyboard.press('Control+Alt+2'); await p.waitForTimeout(200);
-    check('Ctrl+Alt+2 で2つ目のワークスペース', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
+    check('Ctrl+Alt+2 で2つ目のスペース', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
     await p.click('.sb-ws .sb-row:has-text("メイン")', { button: 'right' }); await p.click('.menu button:has-text("複製")'); await p.waitForTimeout(300);
-    check('ワークスペースの複製（分割も写す）', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン のコピー' && (await leafIds()).length === 2);
+    check('スペースの複製（分割も写す）', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン のコピー' && (await leafIds()).length === 2);
     await p.click('.sb-ws .sb-row.cur', { button: 'right' }); await p.click('.menu button:has-text("削除")'); await p.waitForTimeout(300);
-    check('ワークスペースの削除', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,作業');
+    check('スペースの削除', (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === 'メイン,作業');
 
     await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(200);
     const keep = { leaves: (await leafIds()).length, rects: JSON.stringify(await frameRects()), ws: await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent)).then(x => x.join()) };
     await p.reload(); await p.waitForTimeout(800);
-    check('読み直しても分割・大きさ・ワークスペースが戻る', (await leafIds()).length === keep.leaves && JSON.stringify(await frameRects()) === keep.rects && (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === keep.ws, { keep, now: await frameRects() });
+    check('読み直しても分割・大きさ・スペースが戻る', (await leafIds()).length === keep.leaves && JSON.stringify(await frameRects()) === keep.rects && (await p.$$eval('.sb-ws .sb-row', es => es.map(e => e.textContent))).join() === keep.ws, { keep, now: await frameRects() });
 
-    // コマンド検索から分割・ワークスペース
+    // コマンド検索から分割・スペース
     await p.keyboard.press('Control+k'); await p.keyboard.type('作業'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-    check('コマンド検索でワークスペースを切りかえ', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
+    check('コマンド検索でスペースを切りかえ', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === '作業');
     await p.screenshot({ path: 'desk-split.png' });
     await p.click('.sb-ws .sb-row:has-text("メイン")'); await p.waitForTimeout(200);
     await p.screenshot({ path: 'desk-split2.png' });
@@ -209,7 +209,7 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     const { ctx, p } = await shell(b, { v1 });
     check('Phase 1 の保存を引き継ぐ（タブ・固定・選択）', JSON.stringify(await tabs(p)) === '["^タスク","*メモ"]', await tabs(p));
     check('Phase 1 のピン留め・閉じたタブも引き継ぐ', (await p.textContent('.sb-sec[aria-label="ピン留め"]')).includes('カレンダー') && !!(await p.$('.sb-foot .sb-row:has-text("閉じたタブを開く")')));
-    check('引き継いだワークスペースの名前は「メイン」', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン');
+    check('引き継いだスペースの名前は「メイン」', (await p.$eval('.sb-ws .sb-row.cur', e => e.textContent)) === 'メイン');
     await ctx.close();
   }
 

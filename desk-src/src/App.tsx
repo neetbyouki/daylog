@@ -1,4 +1,4 @@
-// PC画面のシェル：サイドバー・ワークスペース・分割したパネル・タブ。パネルの中は今の Daylog（?embed=画面）をそのまま動かす
+// PC画面のシェル：サイドバー・スペース・分割したパネル・タブ。パネルの中は今の Daylog（?embed=画面）をそのまま動かす
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -8,7 +8,7 @@ import { Palette } from './Palette';
 import { BoardList } from './BoardList';
 import { Boundary } from './Boundary';
 import { TOAST_EVENT } from './toast';
-// ホワイトボード（Excalidraw）は大きいので、初めて開いたときに読む
+// ボード（Excalidraw）は大きいので、初めて開いたときに読む
 const BoardEditor = lazy(() => import('./BoardEditor'));
 import { NOTES_EVENT, isItem, item, itemSrc, setNoteTitles, viewItem } from './items';
 import { curWs, findLeaf, isFresh, leafOfTab, leaves, loadUi, saveUi, useDesk, SIDE_MAX, SIDE_MIN, type Tab, type Ui } from './store';
@@ -62,7 +62,7 @@ export function App() {
     else if (isFresh(desk)) dispatch({ t: 'open', item: 'view:today' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // すべてのタブ（ワークスペースをまたいで）
+  // すべてのタブ（スペースをまたいで）
   const allTabs: Tab[] = desk.wss.flatMap(w => leaves(w.root).flatMap(l => l.tabs));
   const visible = ls.map(l => l.active).filter((t): t is string => !!t);
   const focusTid = findLeaf(ws.root, ws.focus)?.active ?? null;

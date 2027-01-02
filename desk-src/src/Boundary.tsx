@@ -1,4 +1,4 @@
-// パネルの中で描けなくなったとき（ホワイトボードなど）、そのパネルだけ「表示失敗」にする（PC画面ぜんぶは止めない）
+// パネルの中で描けなくなったとき（ボードなど）、そのパネルだけ「表示失敗」にする（PC画面ぜんぶは止めない）
 import { Component, type ReactNode } from 'react';
 import { reportError } from './errors';
 

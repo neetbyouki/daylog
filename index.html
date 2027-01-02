@@ -901,6 +901,9 @@ input.field[type="date"],input.field[type="time"]{color-scheme:dark}
 .task .head{display:flex;gap:8px;align-items:flex-start}
 .task .title{flex:1;min-width:0;overflow-wrap:anywhere}
 .task .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.tasks.dense{gap:4px}.tasks.dense>.task{padding:4px 10px}.tasks.dense .task .chips{margin-top:2px;gap:4px}
+.fold + .card.goals{margin-top:16px}
+.t-dense[aria-pressed="true"]{color:var(--fg)}
 .check{flex-shrink:0;width:22px;height:22px;border-radius:8px;border:1.5px solid var(--line-2);background:transparent;display:grid;place-items:center;margin-top:1px;padding:0}
 .check.on{background:var(--blue);border-color:var(--blue);color:#0d1730}
 .check.gold.on{background:var(--gold);border-color:var(--gold);color:#2a2008}
@@ -1519,6 +1522,10 @@ html:not(.classic) .scale button[aria-pressed="true"]{background:var(--sel);bord
 html:not(.classic) .switch{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
 html:not(.classic) .switch[aria-checked="true"]{background:var(--sel);border-color:var(--sel)}
 html:not(.classic) .switch[aria-checked="true"]::after{background:var(--on-sel)}
+html:not(.classic) .tasks.dense{gap:4px}
+html:not(.classic) .tasks.dense>.task{padding:8px 12px;border-radius:8px;box-shadow:none}
+html:not(.classic) .tasks.dense .task .head{align-items:center}
+html:not(.classic) .tasks.dense .task .chips{margin-top:2px;gap:4px}
 </style>
 <style id="embed">
 /* PC画面（desk/）のパネルの中で開いたとき（?embed=画面）。画面の切り替えは PC画面のサイドバーとタブが持つので、下のタブ・横のレールを出さない */

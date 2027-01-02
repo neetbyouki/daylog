@@ -97,6 +97,11 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     await p.click('.nav [data-act="go"][data-arg="memos"]'); await p.waitForTimeout(300);
     check('スマホのメモはひとこと／ノートの切りかえあり', !!(await p.$('.mtabs')));
     await p.click('.nav [data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(300);
+    check('タスクの目標は保留箱の下', await p.evaluate(() => { const f = document.querySelector('details[data-fold="foldHeld"]'), g = document.querySelector('.card.goals'); return !!f && !!g && !!(f.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+    await p.click('.t-dense'); await p.waitForTimeout(300);
+    check('行の間隔のボタンで詰める（設定に残る）', !!(await p.$('ul.tasks.dense, .tasks.dense')) || (await p.evaluate(() => document.querySelector('.t-dense').getAttribute('aria-pressed'))) === 'true');
+    await p.screenshot({ path: path.join(__dirname, '.out', 'panels-tasks-dense.png'), fullPage: true });
+    await p.click('.t-dense'); await p.waitForTimeout(200);
     await p.click('[data-act="timerOpen"]'); await p.waitForTimeout(300);
     check('スマホのタイマーは戻るボタンあり', !!(await p.$('.tm-top [data-act="timerClose"]')));
     await p.click('[data-act="timerClose"]'); await p.click('[data-act="toggleSettings"]'); await p.waitForTimeout(300);

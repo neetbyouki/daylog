@@ -1,4 +1,4 @@
-// ホワイトボードの一覧：保存先のフォルダ・ボードの一覧・新規・名前の変更・削除
+// ボードの一覧：保存先のフォルダ・ボードの一覧・新規・名前の変更・削除
 import { useCallback, useEffect, useState } from 'react';
 import { FolderOpen, Plus, Shapes, PencilLine, Trash2, ShieldCheck, HardDrive, Copy, RefreshCw } from 'lucide-react';
 import * as B from './boards';
@@ -47,7 +47,7 @@ export function BoardList({ dispatch, onMenu }: { dispatch: (a: Act) => void; on
   return (
     <div className="bl">
       <header className="bl-head">
-        <h1>ホワイトボード</h1>
+        <h1>ボード</h1>
         <button className="btn-main" onClick={create} disabled={fs?.kind === 'prompt'}><Plus size={16} />新規ボード</button>
       </header>
       <div className="bl-where" title={fs?.kind === 'ok' ? 'ボードは boards、画像は images、削除したボードは trash に入る' : fs?.kind === 'unsupported' ? 'フォルダへの保存は Chrome・Edge だけ' : 'フォルダを選ぶまではこのブラウザの中に保存'}>

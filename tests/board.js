@@ -1,4 +1,4 @@
-// PC画面のホワイトボード（Excalidraw）：一覧・新規・描いて自動保存・読み直しで戻る・保存先のフォルダ（作り物＝ブラウザの中のフォルダ OPFS）へ移す・画像は images/ へ・削除は trash/ へ・まだない機能の知らせ
+// PC画面のボード（Excalidraw）：一覧・新規・描いて自動保存・読み直しで戻る・保存先のフォルダ（作り物＝ブラウザの中のフォルダ OPFS）へ移す・画像は images/ へ・削除は trash/ へ・まだない機能の知らせ
 // desk/ は desk-src を組み立てたもの（cd desk-src && npm run build）。パネルの中の Daylog は作り物
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path');
@@ -27,16 +27,16 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   const big = []; p.on('request', q => { if (/excalidraw|BoardEditor|\/fonts\//i.test(q.url())) big.push(q.url()); });
   await p.goto('https://daylog.test/daylog/desk/?test'); await p.waitForTimeout(700);
-  check('最初はホワイトボードの大きなファイルを読まない', big.length === 0, big.slice(0, 3));
+  check('最初はボードの大きなファイルを読まない', big.length === 0, big.slice(0, 3));
   const tabs = () => p.$$eval('.leaf .tab', els => els.map(e => (e.classList.contains('on') ? '*' : '') + e.title));
   const idb = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('daylog-desk'); r.onsuccess = () => { const t = r.result.transaction(['boards', 'files']); const a = t.objectStore('boards').getAll(); const f = t.objectStore('files').count(); t.oncomplete = () => res({ boards: a.result, files: f.result }); }; }));
   const opfs = (dir, top = 'E-drive') => p.evaluate(async ([d, t]) => { try { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(t); const h = await root.getDirectoryHandle(d); const out = []; for await (const [n] of h.entries()) out.push(n); return out.sort(); } catch (e) { return null; } }, [dir, top]);
 
-  await p.click('.sb nav .sb-row:has-text("ホワイトボード")'); await p.waitForTimeout(300);
-  check('サイドバーからホワイトボードの一覧', JSON.stringify(await tabs(p)) === '["今日","*ホワイトボード"]' && await p.isVisible('.bl-none'), await tabs(p));
+  await p.click('.sb nav .sb-row:has(.sb-l:text-is("ボード"))'); await p.waitForTimeout(300);
+  check('サイドバーからボードの一覧', JSON.stringify(await tabs(p)) === '["今日","*ボード"]' && await p.isVisible('.bl-none'), await tabs(p));
   check('保存先はブラウザの中（フォルダ未選択）', (await p.textContent('.bl-where-v')) === 'このブラウザの中');
   await p.click('.bl-head .btn-main'); await p.waitForSelector('.excalidraw canvas', { timeout: 15000 }); await p.waitForTimeout(800);
-  check('新規ボードを新しいタブで開く', JSON.stringify(await tabs(p)) === '["今日","ホワイトボード","*ボード 1"]', await tabs(p));
+  check('新規ボードを新しいタブで開く', JSON.stringify(await tabs(p)) === '["今日","ボード","*ボード 1"]', await tabs(p));
   check('描く画面（Excalidraw）が出る', await p.isVisible('.bd .excalidraw'));
   const id = (await idb(p)).boards[0].id;
 
@@ -66,7 +66,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   check('画像はブラウザの中の files に保存（ボードには番号だけ）', st.files === 1 && JSON.stringify(st.boards[0].scene.fileIds) === '["img1"]', { files: st.files, ids: st.boards[0].scene.fileIds });
 
   // 保存先のフォルダを選ぶ → 移す
-  await p.click('.tab:has-text("ホワイトボード")'); await p.waitForTimeout(200);
+  await p.click('.tab[title="ボード"]'); await p.waitForTimeout(200);
   await p.click('.bl-where .btn-sub:has-text("フォルダを選択")'); await p.waitForTimeout(800);
   check('フォルダを選ぶと保存先がフォルダの名前', (await p.textContent('.bl-where-v')) === 'E-drive');
   check('ボードは boards/番号.excalidraw に移る', JSON.stringify(await opfs('boards')) === JSON.stringify([id + '.excalidraw']), await opfs('boards'));
@@ -84,7 +84,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   check('フォルダから開いても描いたものと画像が戻る', await p.evaluate(i => { const a = window['__board_' + i]; return a.getSceneElements().length === 2 && !!a.getFiles().img1; }, id));
 
   // 控えのフォルダ（E: が壊れても残るように）
-  await p.click('.tab:has-text("ホワイトボード")'); await p.waitForTimeout(200);
+  await p.click('.tab[title="ボード"]'); await p.waitForTimeout(200);
   check('控えは最初「なし」', (await p.$$eval('.bl-where-v', es => es.map(e => e.textContent)))[1] === 'なし');
   await p.click('.bl-where .btn-sub:has-text("控えを選択")'); await p.waitForTimeout(800);
   check('控えを選ぶと今あるボードと画像を写す', JSON.stringify(await opfs('boards', 'Backup')) === JSON.stringify([id + '.excalidraw']) && JSON.stringify(await opfs('images', 'Backup')) === '["img1.png"]', [await opfs('boards', 'Backup'), await opfs('images', 'Backup')]);
@@ -97,7 +97,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   check('描き足すと控えにも書く', bkFile.elements.length === 3, bkFile.elements.length);
 
   // 名前の変更・削除
-  await p.click('.tab:has-text("ホワイトボード")'); await p.waitForTimeout(200);
+  await p.click('.tab[title="ボード"]'); await p.waitForTimeout(200);
   await p.click('.bl-card', { button: 'right' }); await p.click('.menu button:has-text("名前を変更")');
   await p.fill('.bl-rename', '企画の流れ'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   check('名前を変えると一覧とタブに出る', (await p.textContent('.bl-card .bl-name')) === '企画の流れ' && (await tabs(p)).includes('企画の流れ'), await tabs(p));

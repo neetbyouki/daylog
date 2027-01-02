@@ -76,8 +76,8 @@
       ]
     },
     {
-      "name": "ホワイトボード",
-      "short_name": "ホワイトボード",
+      "name": "ボード",
+      "short_name": "ボード",
       "url": "./?open=view:boards",
       "icons": [
         {

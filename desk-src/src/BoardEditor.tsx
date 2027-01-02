@@ -1,4 +1,4 @@
-// ホワイトボード：Excalidraw をそのまま使う。書いたら少し待って保存（ボードは .excalidraw、画像は別のファイル）
+// ボード：Excalidraw をそのまま使う。書いたら少し待って保存（ボードは .excalidraw、画像は別のファイル）
 import { useEffect, useRef, useState } from 'react';
 import { Excalidraw, MainMenu } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';

@@ -1,5 +1,5 @@
-// PC画面の状態：ワークスペース（それぞれに分割したパネルの木）・閉じたタブ・最近の項目・ピン留め（端末に保存）と、サイドバー（端末だけの見た目）
-// 開いているという情報だけを持つ。記録の中身（Daylog のデータ）はここに入れない。タブ・パネル・ワークスペースを閉じても記録は消えない
+// PC画面の状態：スペース（それぞれに分割したパネルの木）・閉じたタブ・最近の項目・ピン留め（端末に保存）と、サイドバー（端末だけの見た目）
+// 開いているという情報だけを持つ。記録の中身（Daylog のデータ）はここに入れない。タブ・パネル・スペースを閉じても記録は消えない
 import { useEffect, useReducer } from 'react';
 import { isItem, type ItemId } from './items';
 
@@ -104,7 +104,7 @@ export function clean(d: Partial<Desk> | null): Desk {
   const wss: Ws[] = d.wss.slice(0, WS_MAX).map((w, i) => {
     const root = dropEmpty(cleanNode(w?.root, seen) ?? newLeaf());
     const ls = leaves(root);
-    return { id: typeof w?.id === 'string' ? w.id : uid('w'), name: typeof w?.name === 'string' && w.name.trim() ? w.name.slice(0, NAME_MAX) : `ワークスペース ${i + 1}`, root, focus: ls.some(l => l.id === w?.focus) ? w.focus : ls[0].id };
+    return { id: typeof w?.id === 'string' ? w.id : uid('w'), name: typeof w?.name === 'string' && w.name.trim() ? w.name.replace(/^ワークスペース( \d+)$/, 'スペース$1').slice(0, NAME_MAX) : `スペース ${i + 1}`, root, focus: ls.some(l => l.id === w?.focus) ? w.focus : ls[0].id };
   });
   if (!wss.length) return fresh();
   return {
@@ -117,7 +117,7 @@ export function clean(d: Partial<Desk> | null): Desk {
 const fresh = (): Desk => { const w = newWs('メイン'); return { v: 2, wss: [w], cur: w.id, closed: [], recent: [], favs: [] }; };
 export const isFresh = (d: Desk) => d.wss.length === 1 && leaves(d.wss[0].root).every(l => !l.tabs.length) && !d.closed.length && !d.recent.length;
 
-// Phase 1 の保存（タブが1列）を、ワークスペース1つ・パネル1つに移す
+// Phase 1 の保存（タブが1列）を、スペース1つ・パネル1つに移す
 interface DeskV1 { v: 1; tabs: Tab[]; active: string | null; closed: Tab[]; recent: Recent[]; favs: ItemId[] }
 export function fromV1(o: DeskV1 | null): Desk | null {
   if (!o || o.v !== 1) return null;
@@ -171,7 +171,7 @@ export type Act =
 const touch = (recent: Recent[], item: ItemId): Recent[] => [{ item, at: Date.now() }, ...recent.filter(r => r.item !== item)].slice(0, RECENT_MAX);
 export const curWs = (d: Desk) => d.wss.find(w => w.id === d.cur) ?? d.wss[0];
 const putWs = (d: Desk, w: Ws): Desk => ({ ...d, wss: d.wss.map(x => (x.id === w.id ? w : x)) });
-// 今のワークスペースの中のタブを探す
+// 今のスペースの中のタブを探す
 const locate = (d: Desk, tid: string) => { const w = curWs(d); const l = leafOfTab(w.root, tid); return l ? { w, l, tab: l.tabs.find(t => t.tid === tid)! } : null; };
 
 // タブを取り除く（空になったパネルは、ほかにパネルがあれば閉じる）。閉じたタブに積むかは keep
@@ -292,7 +292,7 @@ export function reduce(d: Desk, a: Act): Desk {
       return { ...putWs(d, addTab(w, target.id, tab, target.tabs.length)), closed: rest, recent: touch(d.recent, tab.item) };
     }
     case 'navigated': {
-      // パネルの中で画面が変わった（どのワークスペースのタブでも）
+      // パネルの中で画面が変わった（どのスペースのタブでも）
       let changed = false; let item: ItemId | null = null; let isActive = false;
       const wss = d.wss.map(ws => {
         const l = leafOfTab(ws.root, a.tid); if (!l) return ws;
@@ -310,8 +310,8 @@ export function reduce(d: Desk, a: Act): Desk {
     case 'wsNew': {
       if (d.wss.length >= WS_MAX) return d;
       let n = d.wss.length + 1; const names = new Set(d.wss.map(x => x.name));
-      while (names.has(`ワークスペース ${n}`)) n++;
-      const nw = newWs((a.name ?? '').trim().slice(0, NAME_MAX) || `ワークスペース ${n}`, [{ tid: uid('t'), item: 'view:today' }]);
+      while (names.has(`スペース ${n}`)) n++;
+      const nw = newWs((a.name ?? '').trim().slice(0, NAME_MAX) || `スペース ${n}`, [{ tid: uid('t'), item: 'view:today' }]);
       return { ...d, wss: [...d.wss, nw], cur: nw.id };
     }
     case 'wsSwitch': return d.wss.some(x => x.id === a.id) ? { ...d, cur: a.id } : d;

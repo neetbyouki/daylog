@@ -71,7 +71,7 @@ function settingsView() {
   h += `<h2 class="sec"><span>つながり</span></h2><div class="card settings">
     <div class="item"><div class="l">Googleカレンダー<small>${S.mcp ? (S.gcalLinked === false ? '未許可（再ログインで許可）' : '') : '準備中'}</small></div><button class="btn sm" data-act="relogin">再ログイン</button></div>
     <div class="item"><div class="l">PCの見張り役${S.pcStatus === 'none' ? info('PCの見張り役に合言葉を入れると届くようになる') : ''}<small>${pcTxt}</small></div>${S.pcStatus === 'ok' || S.pcStatus === 'error' ? `<div class="row"><button class="btn sm" data-act="syncPC">今すぐ同期</button></div>` : ''}</div>
-    ${window.daylogLogout && !EMBED ? `<div class="item"><div class="l">PC画面${info('サイドバー・タブ・分割・ホワイトボードの画面。広い画面用。アドレスバーの「インストール」でアプリとして置ける')}</div><a class="btn sm" href="desk/">開く</a></div>` : ''}
+    ${window.daylogLogout && !EMBED ? `<div class="item"><div class="l">PC画面${info('サイドバー・タブ・分割・ボードの画面。広い画面用。アドレスバーの「インストール」でアプリとして置ける')}</div><a class="btn sm" href="desk/">開く</a></div>` : ''}
     <div class="item"><div class="l">ログイン中<small>${esc((S.user && S.user.email) || '')}</small></div><button class="btn sm ghost" data-act="logout">ログアウト</button></div>
   </div>`;
   h += backupCardHTML();

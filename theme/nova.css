@@ -249,3 +249,8 @@ h2.sec{font-size:13px;color:var(--fg-2)}
 .switch{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
 .switch[aria-checked="true"]{background:var(--sel);border-color:var(--sel)}
 .switch[aria-checked="true"]::after{background:var(--on-sel)}
+/* タスクの行を詰める（タスクの見出しの右のボタン・settings.taskDense） */
+.tasks.dense{gap:4px}
+.tasks.dense>.task{padding:8px 12px;border-radius:8px;box-shadow:none}
+.tasks.dense .task .head{align-items:center}
+.tasks.dense .task .chips{margin-top:2px;gap:4px}

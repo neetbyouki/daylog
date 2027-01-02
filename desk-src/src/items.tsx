@@ -5,7 +5,7 @@ import { Sun, CircleCheck, PenLine, NotebookText, Timer, Calendar, Orbit, Slider
 export type View = 'today' | 'tasks' | 'timer' | 'memos' | 'notes' | 'cal' | 'sky' | 'settings';
 export type ItemId = `view:${View}` | 'view:boards' | `note:${string}` | `board:${string}`;
 
-// kind 'web' はパネルの中に今の Daylog（iframe）、'native' は PC画面の中で直接描く（ホワイトボード）
+// kind 'web' はパネルの中に今の Daylog（iframe）、'native' は PC画面の中で直接描く（ボード）
 export interface ItemDef { id: ItemId; kind: 'web' | 'native'; view: View; title: string; icon: LucideIcon; note?: string; board?: string }
 
 export const ITEMS: ItemDef[] = [
@@ -17,7 +17,7 @@ export const ITEMS: ItemDef[] = [
   { id: 'view:cal', kind: 'web', view: 'cal', title: 'カレンダー', icon: Calendar },
   { id: 'view:sky', kind: 'web', view: 'sky', title: '星空', icon: Orbit },
   { id: 'view:settings', kind: 'web', view: 'settings', title: '設定', icon: SlidersHorizontal },
-  { id: 'view:boards', kind: 'native', view: 'notes', title: 'ホワイトボード', icon: Presentation },
+  { id: 'view:boards', kind: 'native', view: 'notes', title: 'ボード', icon: Presentation },
 ];
 export const NAV_MAIN: ItemId[] = ['view:today', 'view:tasks', 'view:timer', 'view:memos', 'view:notes', 'view:cal', 'view:sky', 'view:boards'];
 

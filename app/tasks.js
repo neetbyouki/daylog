@@ -70,17 +70,21 @@ function tasksView() {
   const open = all.filter(t => t.status === 'open').sort(manual ? (a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity) || (b.createdAt || 0) - (a.createdAt || 0) : autoSort);
   const held = all.filter(t => t.status === 'held').sort(byDeadline);
   const done = all.filter(t => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 20);
-  let h = headerHTML('タスク', `<span>やること ${num('todo', open.length)} 件</span>${held.length ? `<span>保留箱 ${held.length} 件</span>` : ''}`) + goalsSection();
-  h += `<h2 class="sec"><span>タスク</span>${manual ? `<button class="r link" data-act="taskAutoOrder">締切順</button>` : easy ? `<span class="r faint">${MODES[mode].label}の日は軽い順</span>` : open.length > 1 ? `<span class="r faint">⠿ をつまむと並べかえ</span>` : ''}</h2>`;
+  let h = headerHTML('タスク', `<span>やること ${num('todo', open.length)} 件</span>${held.length ? `<span>保留箱 ${held.length} 件</span>` : ''}`);
+  const dense = !!S.settings.taskDense;
+  const densBtn = `<button class="iconbtn t-dense" data-act="toggleSetting" data-arg="taskDense" aria-pressed="${dense}" aria-label="${dense ? '行の間隔：詰める' : '行の間隔：ふつう'}" title="${dense ? '行の間隔：詰める' : '行の間隔：ふつう'}">${lu(dense ? 'list' : 'rows-3', 16)}</button>`;
+  h += `<h2 class="sec"><span>タスク</span><span class="r row" style="gap:8px">${manual ? `<button class="link" data-act="taskAutoOrder">締切順</button>` : easy ? `<span class="faint">${MODES[mode].label}の日は軽い順</span>` : ''}${densBtn}</span></h2>`;
   if (f) h += `<div class="filterbar"><span>△ ${esc(S.goals[f].title)} のタスクだけ表示中</span><button class="link" data-act="taskFilter" data-arg="">すべて表示</button></div>`;
   // 書き込むまでは1行だけ。書き始める（または欄に触れる）と、重さ・締切・目標が出る
   const tOpen = S.taskAddOpen || !!String(draft('task-title')).trim() || !!draft('task-w') || !!draft('task-dl') || !!draft('task-goal');
   h += `<div class="taskadd ${tOpen ? 'open' : ''}"><div class="line"><span class="plus" aria-hidden="true">${lu('plus', 16)}</span><input class="field grow" id="task-title" data-draft placeholder="タスクを追加" value="${esc(draft('task-title'))}" data-enter="taskAdd" aria-label="タスク名"><button class="btn primary sm add" data-act="taskAdd">追加</button></div>
     <div class="more">${weightSeg(draft('task-w'), 'newWeight')}<input class="field" type="date" id="task-dl" data-draft value="${esc(draft('task-dl'))}" aria-label="締切" title="締切"><select class="field" id="task-goal" data-draft aria-label="目標">${goalOpts(draft('task-goal'))}</select></div>
   </div>`;
-  h += open.length ? `<ul class="tasks">${open.map(taskHTML).join('')}</ul>` : `<div class="empty">${f ? 'この目標のタスクなし' : 'やることなし'}</div>`;
-  h += `<details class="fold" ${S.foldHeld ? 'open' : ''} data-fold="foldHeld"><summary>保留箱（${held.length}）</summary>${held.length ? `<ul class="tasks" style="margin-top:8px">${held.map(taskHTML).join('')}</ul>` : '<div class="faint" style="margin-top:8px;font-size:13px">保留箱は空</div>'}</details>`;
-  h += `<details class="fold" ${S.foldDone ? 'open' : ''} data-fold="foldDone"><summary>終わったタスク（最近${done.length}件）</summary>${done.length ? `<ul class="tasks" style="margin-top:8px">${done.map(taskHTML).join('')}</ul>` : ''}</details>`;
+  const ul = `<ul class="tasks${dense ? ' dense' : ''}"`;
+  h += open.length ? `${ul}>${open.map(taskHTML).join('')}</ul>` : `<div class="empty">${f ? 'この目標のタスクなし' : 'やることなし'}</div>`;
+  h += `<details class="fold" ${S.foldHeld ? 'open' : ''} data-fold="foldHeld"><summary>保留箱（${held.length}）</summary>${held.length ? `${ul} style="margin-top:8px">${held.map(taskHTML).join('')}</ul>` : '<div class="faint" style="margin-top:8px;font-size:13px">保留箱は空</div>'}</details>`;
+  h += goalsSection();
+  h += `<details class="fold" ${S.foldDone ? 'open' : ''} data-fold="foldDone"><summary>終わったタスク（最近${done.length}件）</summary>${done.length ? `${ul} style="margin-top:8px">${done.map(taskHTML).join('')}</ul>` : ''}</details>`;
   return h;
 }
 

@@ -65,10 +65,10 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
           {open ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
         </button>
       </div>
-      <section className="sb-sec sb-ws" aria-label="ワークスペース">
-        {open && <h2>ワークスペース<button className="ib sb-add" onClick={() => dispatch({ t: 'wsNew' })} aria-label="新しいワークスペース" title="新しいワークスペース"><Plus size={14} /></button></h2>}
+      <section className="sb-sec sb-ws" aria-label="スペース">
+        {open && <h2>スペース<button className="ib sb-add" onClick={() => dispatch({ t: 'wsNew' })} aria-label="新しいスペース" title="新しいスペース"><Plus size={14} /></button></h2>}
         {desk.wss.map((w, i) => editing === w.id && open ? (
-          <input key={w.id} className="sb-rename" defaultValue={w.name} autoFocus aria-label="ワークスペースの名前" maxLength={40}
+          <input key={w.id} className="sb-rename" defaultValue={w.name} autoFocus aria-label="スペースの名前" maxLength={40}
             onFocus={e => e.currentTarget.select()}
             onBlur={e => { dispatch({ t: 'wsRename', id: w.id, name: e.currentTarget.value }); setEditing(null); }}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = w.name; e.currentTarget.blur(); } }} />

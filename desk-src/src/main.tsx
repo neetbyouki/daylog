@@ -5,7 +5,7 @@ import './styles.css';
 import { watchErrors } from './errors';
 watchErrors();
 
-// ホワイトボードの字（Excalidraw のフォント）は、ここ（desk/fonts）から読む
+// ボードの字（Excalidraw のフォント）は、ここ（desk/fonts）から読む
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = new URL('./', location.href).href;
 
 // スマホなど狭い画面は、今の Daylog の画面へ

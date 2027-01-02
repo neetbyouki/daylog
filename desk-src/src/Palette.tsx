@@ -19,9 +19,9 @@ export function Palette({ desk, dispatch, onClose, onToggleSide }: { desk: Desk;
     const all: Cmd[] = [
       ...ls.flatMap((l, n) => l.tabs.map(t => { const it = item(t.item)!; return { id: 'tab:' + t.tid, label: it.title, hint: ls.length > 1 ? `パネル ${n + 1}` : 'タブ', icon: it.icon, run: () => dispatch({ t: 'activate', tid: t.tid }) }; })),
       ...ITEMS.map(it => ({ id: 'open:' + it.id, label: it.title + 'を開く', hint: '画面', icon: it.icon, run: () => dispatch({ t: 'open', item: it.id }) })),
-      ...desk.wss.filter(w => w.id !== desk.cur).map(w => ({ id: 'ws:' + w.id, label: w.name, hint: 'ワークスペース', icon: LayoutGrid, run: () => dispatch({ t: 'wsSwitch', id: w.id }) })),
+      ...desk.wss.filter(w => w.id !== desk.cur).map(w => ({ id: 'ws:' + w.id, label: w.name, hint: 'スペース', icon: LayoutGrid, run: () => dispatch({ t: 'wsSwitch', id: w.id }) })),
       ...noteList().map(n => ({ id: 'note:' + n.id, label: n.title, hint: 'ノート', icon: FileText, run: () => dispatch({ t: 'open', item: n.id }) })),
-      { id: 'wsnew', label: '新しいワークスペース', hint: 'ワークスペース', icon: Plus, run: () => dispatch({ t: 'wsNew' }) },
+      { id: 'wsnew', label: '新しいスペース', hint: 'スペース', icon: Plus, run: () => dispatch({ t: 'wsNew' }) },
       ...(act ? [
         { id: 'splith', label: '右に分割', hint: 'Ctrl+\\', icon: Columns2, run: () => dispatch({ t: 'split', tid: act.tid, dir: 'h' }) },
         { id: 'splitv', label: '下に分割', hint: 'Ctrl+Shift+\\', icon: Rows2, run: () => dispatch({ t: 'split', tid: act.tid, dir: 'v' }) },
