@@ -66,7 +66,7 @@ body::after{content:"";position:fixed;z-index:0;pointer-events:none;top:-210px;r
 .top h1{font-family:var(--f-disp);font-weight:500;font-size:30px;letter-spacing:-.01em;line-height:1.2;font-variant-numeric:tabular-nums}
 .top .sub{color:var(--fg-2);margin-top:8px;gap:8px}
 .icon-btn{border:1px solid var(--glass-line);background:rgba(255,255,255,.05);color:var(--fg-2)}
-@media (hover:hover){.icon-btn:hover{color:var(--fg);border-color:rgba(255,255,255,.16)}}
+@media (hover:hover){@media (hover:hover){.icon-btn:hover{color:var(--fg);border-color:rgba(255,255,255,.16)}}}
 .icon-btn[aria-pressed="true"]{color:#fff;background:var(--acc);border-color:var(--acc)}
 .night-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--glass-line);background:rgba(255,255,255,.05);color:var(--fg);font-weight:500}
 .night-btn .lu{color:var(--acc-text)}
@@ -183,77 +183,103 @@ h2.sec .r{gap:4px}
 .ne-body:focus-visible{outline:none}
 
 
-/* ── ガラス（2027-01-02）：参考（黒の上のすりガラス・白の選択・大きい数字・輪と帯のグラフ）に合わせて格上げ
-   ・面：すりガラス（上から下へ薄くなる白の重ね＋細い縁＋上辺のハイライト＋深い影）。角は 24（カード）／16（行・中の部品）／丸（ボタン）
-   ・選択：白く塗った丸＋黒い文字（体調・切りかえ・下のナビ・チェック）。主なボタンも白。青は「いま」とリンクと今日の輪だけ
-   ・背景：ほぼ黒に、上からごく薄い光。文字は白と灰2段。日付と大きい数字は詰めた太めの字 */
-:root{--ink:#050506;--sky:#0b0b0d;--panel:#111113;--panel-2:#19191c;--line:#1e1e22;--line-2:#2b2b31;--fg:#f5f5f7;--fg-2:#a0a0a8;--fg-3:#67676f;
-  --g-bg:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.022));--g-bd:rgba(255,255,255,.08);--g-hi:inset 0 1px 0 rgba(255,255,255,.07);--g-sh:0 24px 48px -24px rgba(0,0,0,.9);
-  --sel:#f5f5f7;--on-sel:#0a0a0b;--r:24px;--glass:rgba(22,22,25,.72);--glass-line:rgba(255,255,255,.09)}
-body{background:#050506 radial-gradient(140% 70% at 50% -20%,rgba(255,255,255,.075),transparent 62%) fixed}
-.top h1{font-weight:600;font-size:34px;letter-spacing:-.025em}
-h2.sec{font-size:13px;color:var(--fg-2)}
+/* ── 平ら（2027-01-03・DESIGN.md）：スマホも PC のパネルも同じ決まり。色は theme/tokens.css の名前だけ
+   ・面は平ら（bg-1）＋細い線。ガラスは浮く物（下のナビ・記録の欄・メニュー・シート）だけ
+   ・選択は白く塗った丸＋黒い文字。主なボタンも白。光（影のにじみ）は使わない
+   ・タスクとメモは1件ずつのカードでなく、行と細い線。スマホの行は 44px 以上（触り心地の決まり） */
+:root{--g-bg:var(--bg-1);--g-bd:var(--bd);--g-hi:none;--g-sh:none;--r:var(--r-3);--glass:var(--bg-float);--glass-line:var(--bd-2)}
+body{background:var(--bg-0)}
+.top h1{font-family:var(--f-ui);font-weight:600;font-size:var(--fs-h1);letter-spacing:-.01em}
+.top .sub{color:var(--t-3);font-size:var(--fs-small)}
+h2.sec{font-size:var(--fs-small);font-weight:500;color:var(--t-3);margin:24px 2px 6px;min-height:28px}
 
-/* 面：すりガラス */
-.card:not(.goals):not(.clcard),.task,.memo,.tile,.chart,.stats,.wk,.mo,.taskadd{background:var(--g-bg);border:1px solid var(--g-bd);box-shadow:var(--g-hi),var(--g-sh)}
-.card:not(.goals):not(.clcard){border-radius:24px}
-.task,.memo,.taskadd,.tile{border-radius:16px}
-.empty{background:rgba(255,255,255,.02);border:1px dashed var(--g-bd);border-radius:16px}
-.overlay{background:rgba(3,3,4,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
-.sheet .card{background:linear-gradient(180deg,rgba(34,34,38,.9),rgba(20,20,23,.92));border:1px solid var(--g-bd);box-shadow:var(--g-hi),0 40px 80px -24px rgba(0,0,0,.95);border-radius:24px}
-.field{background:rgba(255,255,255,.035);border:1px solid var(--g-bd);border-radius:12px}
-.field:focus{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.05)}
+/* 面：平ら */
+.card:not(.goals):not(.clcard),.tile,.chart,.stats,.wk,.mo,.taskadd{background:var(--bg-1);border:1px solid var(--bd);box-shadow:none}
+.card:not(.goals):not(.clcard),.wk,.mo{border-radius:var(--r-3)}
+.taskadd,.tile{border-radius:var(--r-2)}
+.card.goals,.card.clcard{border-radius:var(--r-3)}
+.empty{background:none;border:0;border-radius:0;padding:8px 4px;color:var(--t-3);font-size:var(--fs-small)}
+.overlay{background:rgba(0,0,0,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.sheet .card{background:var(--bg-float);border:1px solid var(--bd-2);box-shadow:var(--sh-float);border-radius:var(--r-3);-webkit-backdrop-filter:var(--blur-float);backdrop-filter:var(--blur-float)}
+.field{background:var(--bg-1);border:1px solid var(--bd);border-radius:var(--r-2)}
+.field:focus{border-color:var(--bd-2);background:var(--bg-2)}
 
-/* 選択：白く塗った丸＋黒い文字 */
-.modes{background:rgba(255,255,255,.035);border:1px solid var(--g-bd);box-shadow:var(--g-hi)}
-.mode[aria-pressed="true"]{background:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 8px 24px -10px rgba(255,255,255,.45)}
+/* タスク・メモ：行と細い線 */
+.tasks,.memos{gap:0}
+.task,.memo{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;box-shadow:none;padding:10px 4px;min-height:44px}
+.tasks>.task.soon{box-shadow:inset 2px 0 0 var(--warn)}
+.tasks>.task.late{box-shadow:inset 2px 0 0 var(--rose)}
+.task .bar{height:2px;margin-top:6px}
+.tasks.dense>.task{padding:4px 4px;min-height:44px;border-radius:0}
+.tasks.dense .task .head{align-items:center}
+.tasks.dense .task .chips{margin-top:0;gap:4px}
+@media (hover:hover){.tasks>.task:hover,.memo:hover{background:var(--bg-1)}}
+
+/* 選択：白く塗った丸＋黒い文字（光らせない） */
+.modes{background:var(--bg-1);border:1px solid var(--bd);box-shadow:none}
+.mode[aria-pressed="true"]{background:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:none}
 .mode::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--c);vertical-align:2px;opacity:.9}
-.wseg,.seg,.mtabs{background:rgba(255,255,255,.035);border-color:var(--g-bd)}
+.wseg,.seg,.mtabs{background:var(--bg-1);border-color:var(--bd)}
 .wseg button[aria-pressed="true"],.seg button[aria-pressed="true"],.mtabs button[aria-selected="true"],.mtabs button[aria-pressed="true"]{background:var(--sel);color:var(--on-sel);font-weight:600}
-.icon-btn{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
-.icon-btn[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
+.icon-btn{background:none;border-color:transparent;box-shadow:none;color:var(--t-2)}
+.icon-btn[aria-pressed="true"]{background:var(--bg-3);border-color:transparent;color:var(--t-1)}
 .check:not(.gold).on{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
-.toggle[aria-pressed="true"]{border-color:rgba(255,255,255,.3);color:var(--fg);background:rgba(255,255,255,.1)}
+.toggle[aria-pressed="true"]{border-color:var(--bd-2);color:var(--t-1);background:var(--bg-3)}
 
 /* ボタン：主なものは白 */
-.btn{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
-.btn.primary{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 10px 28px -12px rgba(255,255,255,.5)}
+.btn{background:var(--bg-2);border-color:var(--bd);box-shadow:none}
+.btn.primary{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:none}
 .btn.ghost{background:transparent;border-color:transparent}
-.nfab{background:var(--sel);color:var(--on-sel);box-shadow:0 12px 32px -10px rgba(255,255,255,.45),0 0 0 6px rgba(255,255,255,.04)}
-.night-btn{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
+.nfab{background:var(--sel);color:var(--on-sel);box-shadow:var(--sh-float)}
+.night-btn{background:var(--bg-1);border-color:var(--bd);box-shadow:none}
 
 /* 下のナビ：ガラスのドック。今いる画面は白い丸 */
-.nav{background:rgba(18,18,21,.72);border-color:var(--glass-line);box-shadow:var(--g-hi),0 24px 48px -16px rgba(0,0,0,.9)}
+.nav{background:var(--bg-float);border-color:var(--bd-2);box-shadow:var(--sh-float);-webkit-backdrop-filter:var(--blur-float);backdrop-filter:var(--blur-float)}
 .nav button[aria-current="page"] .gi{background:var(--sel);color:var(--on-sel)}
-.composer .in{background:rgba(22,22,25,.78);border-color:var(--glass-line);box-shadow:var(--g-hi),0 20px 44px -16px rgba(0,0,0,.9)}
+.composer .in{background:var(--bg-float);border-color:var(--bd-2);box-shadow:var(--sh-float);-webkit-backdrop-filter:var(--blur-float);backdrop-filter:var(--blur-float)}
 .composer .btn.primary{box-shadow:none}
 
-/* チップ（約束・VALO・終日の予定）もガラス */
-.yk-b,.vg-chip,.ad{background:var(--g-bg);border-color:var(--g-bd);box-shadow:var(--g-hi)}
+/* チップ（約束・VALO・終日の予定）：平ら */
+.yk-b,.vg-chip,.ad{background:var(--bg-1);border-color:var(--bd);box-shadow:none}
 
-/* 1時間1ます：細い線の表。今の時はガラスで浮かせ、予定は色がにじむ帯、左端の帯は光る */
+/* 1時間1ます：細い線の表。今の時は少し明るい面、予定は色の帯（光らせない） */
 .hg{border-top-color:rgba(255,255,255,.05)}
 .hg-h{border-bottom-color:rgba(255,255,255,.05)}
 .hg-h.past .hg-cell{background:transparent;opacity:.78}
 .hg-h.cur{position:relative}
-.hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px}
+.hg-h.cur .hg-cell{background:var(--bg-1);box-shadow:none;border-radius:var(--r-2)}
 .hg-h.cur.cont .hg-cell{border-top-left-radius:0;border-top-right-radius:0}
 .hg-bar{background:rgba(255,255,255,.05)}
-.hg-bar i{box-shadow:0 0 10px var(--c,#8ec5ff)}
-.hg-bar i.gm{box-shadow:0 0 10px rgba(244,132,95,.6)}.hg-bar i.sl{box-shadow:none}
-.hg-ev{background:linear-gradient(90deg,color-mix(in oklab,var(--c) 24%,transparent),color-mix(in oklab,var(--c) 6%,transparent));border:1px solid color-mix(in oklab,var(--c) 30%,transparent);border-radius:12px}
+.hg-bar i,.hg-bar i.gm{box-shadow:none}
+.hg-ev{background:linear-gradient(90deg,color-mix(in oklab,var(--c) 24%,transparent),color-mix(in oklab,var(--c) 6%,transparent));border:1px solid color-mix(in oklab,var(--c) 30%,transparent);border-radius:var(--r-2)}
 .hg-h > time{font-weight:500}
 /* 点数（1〜5）とスイッチも白の選択に */
-.scale button{background:rgba(255,255,255,.035);border-color:var(--g-bd)}
-.scale button[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:0 8px 24px -10px color-mix(in oklab,var(--c) 70%,transparent)}
-.switch{background:rgba(255,255,255,.06);border-color:var(--g-bd)}
+.scale button{background:var(--bg-1);border-color:var(--bd)}
+.scale button[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel);font-weight:600;box-shadow:none}
+.switch{background:var(--bg-3);border-color:var(--bd)}
 .switch[aria-checked="true"]{background:var(--sel);border-color:var(--sel)}
 .switch[aria-checked="true"]::after{background:var(--on-sel)}
-/* タスクの行を詰める（タスクの見出しの右のボタン・settings.taskDense） */
-.tasks.dense{gap:4px}
-.tasks.dense>.task{padding:8px 12px;border-radius:8px;box-shadow:none}
-.tasks.dense .task .head{align-items:center}
-.tasks.dense .task .chips{margin-top:2px;gap:4px}
+/* タイマー：背景は平ら、輪は細め、光らせない。開始は白い平らなボタン */
+.overlay.tm{background:var(--bg-0);backdrop-filter:none;-webkit-backdrop-filter:none}
+.tm-track{fill:none;stroke:var(--bg-3)}
+.tm-track,.tm-arc{stroke-width:10}
+.tm-arc,.tm-ring.brk .tm-arc,.tm-ring.done .tm-arc,.tm-ring.done.early .tm-arc,.tm-ring.done.brk .tm-arc{filter:none}
+.tm-ring.idle .tm-arc{stroke:var(--t-3)}
+.tm-presets button{border-radius:var(--r-3);border-color:var(--bd);background:var(--bg-1);color:var(--t-1)}
+.tm-presets button small{color:var(--t-3)}
+.tm-presets button[aria-pressed="true"]{background:var(--sel);border-color:var(--sel);color:var(--on-sel)}
+.tm-presets button[aria-pressed="true"] small{color:color-mix(in oklab,var(--on-sel) 65%,transparent)}
+.tm-purpose{border-radius:var(--r-2)}
+.tm-go{box-shadow:none}
+.tm-ic.primary{background:var(--sel);color:var(--on-sel);box-shadow:none}
+.tm-ic.primary:disabled,.tm-ic.primary[aria-disabled="true"]{background:var(--bg-3);color:var(--t-3)}
+
+/* ノート：道具の帯は平らで細い線。本文は読みやすい幅、リンクは細い下線 */
+.ne-top{border-bottom:1px solid var(--bd)}
+.ne-tools{background:var(--bg-0);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--bd);box-shadow:none}
+.ne-b{border-radius:var(--r-1)}
+.ne-body{line-height:1.75}
+.ne-body a[data-note]{color:var(--acc-t);text-decoration:none;border-bottom:1px solid color-mix(in oklab,var(--acc-t) 35%,transparent)}
 /* ノートの右の情報の列は、PC画面のパネルで広いときだけ（theme/embed.css） */
 .ne-side{display:none}
 /* 右クリックのメニュー（app/main.js の cmOpen。PC画面の枠の .menu と同じ形） */

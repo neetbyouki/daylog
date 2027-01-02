@@ -1,4 +1,4 @@
-/* PC画面（desk/）のパネルの中で開いたとき（?embed=画面 → html.embed）だけの見た目。スマホの画面は変えない
+/* PC画面（desk/）のパネルの中で開いたとき（?embed=画面 → html.embed）だけの見た目。色・平らな面・行の形は nova.css（スマホと共通）。ここは PC の密度（小さいボタン・細い帯）と PC だけの並び
    ・画面の切り替えは PC画面のサイドバーとタブが持つので、下のタブ・横のレールを出さない
    ・題は 40px の細い帯。カードは行と細い線に（DESIGN.md「5. 共通の部品」「6. 画面ごと」）
    tools/build_theme.py が index.html の <style id="embed"> に入れる（nova のあと。同じ強さなら後ろが勝つ） */
@@ -25,53 +25,40 @@ html.embed .top .night-btn,html.embed .top .tm-btn{height:28px;padding:0 10px;bo
 
 /* 見出し・カード・ボタン・入力 */
 html.embed h2.sec{margin:16px 2px 4px;min-height:24px;font-size:var(--fs-meta);font-weight:500;color:var(--t-3);letter-spacing:.02em}
-html.embed .card:not(.goals):not(.clcard){border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);padding:12px}
+html.embed .card:not(.goals):not(.clcard){border-radius:var(--r-2);padding:12px}
 html.embed .card.goals,html.embed .card.clcard{border-radius:var(--r-2)}
 html.embed .btn{border-radius:var(--r-2)}
 html.embed .btn.sm{padding:3px 10px;font-size:var(--fs-small)}
-html.embed .field{border-radius:var(--r-2);background:var(--bg-1);border-color:var(--bd)}
-html.embed .empty{border:0;background:none;padding:6px 8px;margin:0;color:var(--t-3);font-size:var(--fs-small)}
+html.embed .empty{padding:6px 8px;margin:0}
 html.embed details.fold summary{font-size:var(--fs-small);color:var(--t-3);padding:6px 4px}
 
 /* タスク：カードでなく行 */
-html.embed .taskadd{border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);margin-bottom:4px;padding:2px 4px 2px 10px}
+html.embed .taskadd{margin-bottom:4px;padding:2px 4px 2px 10px}
 html.embed .taskadd #task-title{height:32px;font-size:var(--fs-ui)}
-html.embed .tasks{gap:0}
-html.embed .tasks>.task{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
-html.embed .tasks.dense>.task{padding:3px 8px}
-html.embed .tasks>.task.soon{box-shadow:inset 2px 0 0 var(--warn)}
-html.embed .tasks>.task.late{box-shadow:inset 2px 0 0 var(--rose)}
+html.embed .tasks>.task{border-radius:var(--r-1);padding:8px;min-height:0}
+html.embed .tasks.dense>.task{padding:3px 8px;min-height:0}
 html.embed .task .head{align-items:center}
 html.embed .task .title{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px}
 html.embed .task .chips{margin:0 0 0 auto;gap:6px}
-html.embed .task .bar{margin-top:6px;height:2px}
-@media (hover:hover){html.embed .tasks>.task:hover{background:var(--bg-2)}}
+@media (hover:hover){html.embed .tasks>.task:hover,html.embed .memo:hover{background:var(--bg-2)}}
 
 /* メモ：行 */
-html.embed .memos{gap:0}
-html.embed .memo{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
-@media (hover:hover){html.embed .memo:hover{background:var(--bg-2)}}
+html.embed .memo{border-radius:var(--r-1);padding:8px;min-height:0}
 
 /* 設定：行を低く */
 html.embed .settings .item{padding:6px 0;min-height:40px;border-color:var(--bd)}
 
-/* タイマー：背景は平ら、輪は細く、光らせない */
-html.embed .overlay.tm{background:var(--bg-0)}
-html.embed .tm-track{stroke-width:6;fill:none;stroke:var(--bg-3)}
-html.embed .tm-arc{stroke-width:6;filter:none}
-html.embed .tm-go{box-shadow:none}
-html.embed .tm-ic.primary{background:var(--sel);color:var(--on-sel);box-shadow:none}
-html.embed .tm-ic.primary:disabled,html.embed .tm-ic.primary[aria-disabled="true"]{background:var(--bg-3);color:var(--t-3)}
+/* タイマー：PC は輪を細く・開始ボタンを小さく（色と平らさは nova） */
+html.embed .tm-track,html.embed .tm-arc{stroke-width:6}
 html.embed .tm-ic.big{width:64px;height:64px}
 
-/* ノート：落ち着いた編集画面。道具の帯は細く、本文は読みやすい幅。広いときは右に情報の列 */
-html.embed .ne-top{height:var(--h-bar);padding:0 8px 0 12px;margin:0 -16px;border-bottom:1px solid var(--bd)}
-html.embed .ne-tools{margin:0 -16px;padding:4px 8px;background:var(--bg-0);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--bd);box-shadow:none}
-html.embed .ne-b{min-width:28px;height:28px;padding:0 6px;border-radius:var(--r-1)}
+/* ノート：PC は道具の帯を細く・本文は読みやすい幅。広いときは右に情報の列（色と線は nova） */
+html.embed .ne-top{height:var(--h-bar);padding:0 8px 0 12px;margin:0 -16px}
+html.embed .ne-tools{margin:0 -16px;padding:4px 8px}
+html.embed .ne-b{min-width:28px;height:28px;padding:0 6px}
 html.embed .ne-meta{text-align:left;margin:20px 0 6px;font-size:var(--fs-small)}
 html.embed .ne-meta,html.embed .ne-body,html.embed .ne-bl{width:100%;max-width:680px;margin-inline:auto}
-html.embed .ne-body{font-size:var(--fs-text);line-height:1.75;padding-top:4px}
-html.embed .ne-body a[data-note]{color:var(--acc-t);text-decoration:none;border-bottom:1px solid color-mix(in oklab,var(--acc-t) 35%,transparent)}
+html.embed .ne-body{font-size:var(--fs-text);padding-top:4px}
 .ne-sd-h{display:flex;gap:6px;font-size:var(--fs-meta);color:var(--t-3);margin:14px 4px 4px}
 .ne-sd-h:first-child{margin-top:2px}
 .ne-sd-r{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-1);background:none;color:var(--t-2);font:inherit;font-size:var(--fs-small);text-align:left}
