@@ -1,6 +1,8 @@
 // claude.ai版のテスト：Supabaseには api_daylog.call の形だけを送るか／同時書き込み／オフライン／時刻を直す
 const { chromium } = require('playwright');
 const fs = require('fs'); const vm = require('vm');
+// 時計を 2026-11-20 12:00（日本時間）に止める：月の名前（11.）や年またぎ（2025.12）を確かめる項目が、この月を前提にしている
+const T0 = Date.parse('2026-11-20T12:00:00+09:00'); const realNow = Date.now; { const off = T0 - realNow(); Date.now = () => realNow() + off; }
 const { D, Y, at, seedDocs } = require('./common');
 const html = fs.readFileSync(__dirname + '/.out/daylog.html', 'utf8');
 const sbx = { window: {}, document: { addEventListener() {} }, console };
@@ -30,6 +32,7 @@ for (const [c, id, d] of seedDocs()) put(c, id, d);
   put('tasks', 't3', { id: 't3', title: '編集', status: 'open', goalId: 'g1', createdAt: 3 });
 }
 
+Date.now = realNow; // 作り物の記録を入れ終えたら、Playwright のために本物の時計へ戻す
 const queries = []; let netDown = false; let fails = 0;
 function api(req) {
   if (req.a === 'load') return [...docs.values()];
@@ -65,6 +68,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   `;
   const PAGE = '<!doctype html><html><head><meta charset="utf-8"><script>' + MOCK + '</script></head><body>' + html + '</body></html>';
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === 'claude.test') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGE }); return r.abort(); });
+  await p.clock.setFixedTime(T0);
   await p.goto('https://claude.test/');
   await p.waitForTimeout(2500);
   const text = () => p.evaluate(() => document.body.innerText);
