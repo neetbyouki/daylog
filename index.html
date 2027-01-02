@@ -309,6 +309,21 @@ html:not(.classic) .toast > *{animation:fx-fade 240ms 160ms both}
 @media (hover:hover){.hg-h:not(.past) .hg-cell:hover .hg-add{opacity:1}}
 .hg-add:focus-visible{opacity:1}
 @media (hover:none){.hg-add{opacity:.6}}
+.hg-h.cur .hg-cell{margin:0}
+/* 予定の枠（1時間1ます）：始まりから終わりまで、時をまたいでも続く。中に予定の時間の記録・ゲーム・「いま」
+   st＝この時に始まる（上の角が丸い・見出しあり）／en＝この時に終わる（下の角が丸い）／fill＝ますの下まで伸ばす（続く・ちょうど時の区切りで終わる） */
+.hg .hg-box{display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:2px 8px;border:1px solid color-mix(in oklab,var(--c) 34%,transparent);background:linear-gradient(90deg,color-mix(in oklab,var(--c) 20%,transparent),color-mix(in oklab,var(--c) 6%,transparent))}
+.hg .hg-box.st{border-top-left-radius:12px;border-top-right-radius:12px;margin-top:2px}
+.hg .hg-box.en{border-bottom-left-radius:12px;border-bottom-right-radius:12px;margin-bottom:2px}
+.hg .hg-box:not(.st){border-top:0;margin-top:-4px;padding-top:6px}
+.hg .hg-box.fill{flex:1 0 auto;margin-bottom:-4px}
+.hg .hg-box.fill:not(.en){border-bottom:0}
+.hg .hg-box.is-now{border-color:color-mix(in oklab,var(--c) 70%,transparent);box-shadow:0 0 16px -4px color-mix(in oklab,var(--c) 45%,transparent)}
+.hg .hg-box.is-now:not(.st){box-shadow:none}
+.hg .hg-box .hg-bh{margin:0;padding:2px 0;background:none;border:0;border-radius:0;box-shadow:none}
+.hg .hg-box.ended .hg-bh .t{color:var(--fg-2)}
+.hg .hg-box .hg-nowrow{margin:0}
+.hg-cell:has(> .hg-box.fill){justify-content:flex-start}
 .vg-hitlist{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#f0a58a;font-variant-numeric:tabular-nums}
 .nv-last{font-size:13px;color:var(--fg-2);margin-top:2px}
 /* 自分との約束：体調ボタンの下に3つ。1回で最低ライン（半分）、2回でふつう（全部） */
@@ -1487,7 +1502,8 @@ html:not(.classic) .hg{border-top-color:rgba(255,255,255,.05)}
 html:not(.classic) .hg-h{border-bottom-color:rgba(255,255,255,.05)}
 html:not(.classic) .hg-h.past .hg-cell{background:transparent;opacity:.78}
 html:not(.classic) .hg-h.cur{position:relative}
-html:not(.classic) .hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px;margin:4px 0}
+html:not(.classic) .hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px}
+html:not(.classic) .hg-h.cur.cont .hg-cell{border-top-left-radius:0;border-top-right-radius:0}
 html:not(.classic) .hg-bar{background:rgba(255,255,255,.05)}
 html:not(.classic) .hg-bar i{box-shadow:0 0 10px var(--c,#8ec5ff)}
 html:not(.classic) .hg-bar i.gm{box-shadow:0 0 10px rgba(244,132,95,.6)}

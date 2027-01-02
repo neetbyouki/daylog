@@ -236,7 +236,8 @@ h2.sec{font-size:13px;color:var(--fg-2)}
 .hg-h{border-bottom-color:rgba(255,255,255,.05)}
 .hg-h.past .hg-cell{background:transparent;opacity:.78}
 .hg-h.cur{position:relative}
-.hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px;margin:4px 0}
+.hg-h.cur .hg-cell{background:var(--g-bg);box-shadow:var(--g-hi);border-radius:16px}
+.hg-h.cur.cont .hg-cell{border-top-left-radius:0;border-top-right-radius:0}
 .hg-bar{background:rgba(255,255,255,.05)}
 .hg-bar i{box-shadow:0 0 10px var(--c,#8ec5ff)}
 .hg-bar i.gm{box-shadow:0 0 10px rgba(244,132,95,.6)}.hg-bar i.sl{box-shadow:none}

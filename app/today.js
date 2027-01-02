@@ -406,26 +406,40 @@ function hourGridHTML(d, c) {
   for (const x of live) if (!isBedEv(x)) segs.push({ a: x.start, b: x.end, col: c.calOf(x.cal).color });
   for (const g of c.games) segs.push({ a: g.from, b: g.to, cls: 'gm' });
   if (bedAt && (!isToday || closed)) segs.push({ a: bedAt, b: d1, cls: 'sl' });
+  // 予定は「枠」：始まりから終わりまで、時をまたいでも枠が続く（2027-01-02）。予定の時間の中の記録・ゲーム・「いま」は枠の中
+  // 枠は重ならない：開いている枠の中で始まる予定は、その枠の中の小さいカードにする
+  const evs = live.filter(x => !isBedEv(x)).sort((a, b) => a.start - b.start || b.end - a.end);
+  const boxes = [], inner = [];
+  for (const x of evs) { const open = boxes.find(bx => bx.s <= x.start && x.start < bx.e); if (open) inner.push({ x, box: open }); else boxes.push({ s: x.start, e: x.end, x }); }
+  const boxOf = t => boxes.find(bx => bx.s <= t && t < bx.e) || null;
+  const evCard = (x, head) => { const key = x.cal + '|' + x.id; const on = c.isOn(x);
+    return `<div class="hg-it hg-ev${head ? ' hg-bh' : ''}${on ? ' is-now' : ''}${x.endedAt ? ' ended' : ''}" style="--c:${c.calOf(x.cal).color}" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="dur">${durText(x.end - x.start)}</span></div>`; };
   const out = [];
   for (let h0 = from; h0 < to; h0 += H) {
     const h1 = h0 + H; const past = isToday ? h1 <= now : d < today(); const cur = isToday && h0 <= now && now < h1;
     const bar = segs.filter(s => s.a < h1 && s.b > h0).map(s => `<i class="${s.cls || ''}" style="top:${((Math.max(s.a, h0) - h0) / H * 100).toFixed(1)}%;height:${((Math.min(s.b, h1) - Math.max(s.a, h0)) / H * 100).toFixed(1)}%${s.col ? ';--c:' + s.col : ''}"></i>`).join('');
-    const inside = [];
-    if (wake && wake >= h0 && wake < h1) inside.push({ t: wake, html: `<div class="hg-it hg-mark"><time>${hm(wake)}</time><span>${lu('sunrise', 14)}起床</span></div>` });
-    for (const x of live) if (!isBedEv(x) && x.start >= h0 && x.start < h1) {
-      const key = x.cal + '|' + x.id; const on = c.isOn(x);
-      inside.push({ t: x.start, html: `<div class="hg-it hg-ev${on ? ' is-now' : ''}${x.endedAt ? ' ended' : ''}" style="--c:${c.calOf(x.cal).color}" ${x.ghost ? '' : `data-act="calOpen" data-arg="${esc(key)}"`}><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="dur">${durText(x.end - x.start)}</span></div>` });
+    const pts = []; // この時の中の点（時刻のある行）
+    if (wake && wake >= h0 && wake < h1) pts.push({ t: wake, html: `<div class="hg-it hg-mark"><time>${hm(wake)}</time><span>${lu('sunrise', 14)}起床</span></div>` });
+    for (const { x } of inner) if (x.start >= h0 && x.start < h1) pts.push({ t: x.start, html: evCard(x, false) });
+    for (const x of c.timed) if (x.canceled && x.start >= h0 && x.start < h1) pts.push({ t: x.start, html: `<div class="hg-it hg-ev canceled" style="--c:${c.calOf(x.cal).color}"><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="evstate">キャンセル</span></div>` });
+    for (const g of c.games) if (g.from >= h0 && g.from < h1) pts.push({ t: g.from, html: `<div class="hg-it hg-gm"><time>${hm(g.from)}</time><span>${ICON.pad}${esc(g.name)}</span><span class="dur">${fmtMin(g.min)}</span></div>` });
+    for (const e of c.items) if (e.t >= h0 && e.t < h1) pts.push({ t: e.t, html: `<div class="hg-it hg-en${e.pr || e.sd || e.vg ? ' hg-yk' : ''}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, false)}</div></div>` });
+    if (bedAt && bedAt >= h0 && bedAt < h1) pts.push({ t: bedAt, html: `<div class="hg-it hg-mark"><time>${hm(bedAt)}</time><span>${lu('moon', 14)}${closed ? '就寝' : '寝る時刻'}</span>${!closed && isToday ? `<button class="hg-nb" data-act="openNight">夜モード 未完了</button>` : ''}</div>` });
+    const here = boxes.filter(bx => bx.s < h1 && bx.e > h0);
+    if (cur && (pts.length || here.length)) pts.push({ t: now, now: true, html: `<div class="hg-it hg-nowrow"><time>${hm(now)}</time><span>いま</span></div>` }); // 中身があるますは、並びの中に「いま」の行（線が文字にかからないように）
+    // 並べる：枠の外の点と、この時にかかる枠（枠の中の点は枠の中へ）
+    const rows = pts.filter(q => !here.includes(boxOf(q.t))).map(q => ({ k: q.t, o: q.now ? 1 : 0, html: q.html }));
+    for (const bx of here) {
+      const st = bx.s >= h0, en = bx.e <= h1, edge = bx.e === h1;
+      const mine = pts.filter(q => boxOf(q.t) === bx).sort((a, b) => a.t - b.t || (a.now ? 1 : 0) - (b.now ? 1 : 0));
+      const on = c.isOn(bx.x);
+      rows.push({ k: Math.max(bx.s, h0), o: -1, html: `<div class="hg-box${st ? ' st' : ''}${en ? ' en' : ''}${edge || !en ? ' fill' : ''}${on ? ' is-now' : ''}${bx.x.endedAt ? ' ended' : ''}" style="--c:${c.calOf(bx.x.cal).color}">${st ? evCard(bx.x, true) : ''}${mine.map(q => q.html).join('')}</div>` });
     }
-    for (const x of c.timed) if (x.canceled && x.start >= h0 && x.start < h1) inside.push({ t: x.start, html: `<div class="hg-it hg-ev canceled" style="--c:${c.calOf(x.cal).color}"><time>${hm(x.start)}</time><span class="t">${evTitleHTML(x.title)}</span><span class="evstate">キャンセル</span></div>` });
-    for (const g of c.games) if (g.from >= h0 && g.from < h1) inside.push({ t: g.from, html: `<div class="hg-it hg-gm"><time>${hm(g.from)}</time><span>${ICON.pad}${esc(g.name)}</span><span class="dur">${fmtMin(g.min)}</span></div>` });
-    for (const e of c.items) if (e.t >= h0 && e.t < h1) inside.push({ t: e.t, html: `<div class="hg-it hg-en${e.pr || e.sd || e.vg ? ' hg-yk' : ''}"><time>${hm(e.t)}</time><div class="c2">${itemBody(e, false)}</div></div>` });
-    if (bedAt && bedAt >= h0 && bedAt < h1) inside.push({ t: bedAt, html: `<div class="hg-it hg-mark"><time>${hm(bedAt)}</time><span>${lu('moon', 14)}${closed ? '就寝' : '寝る時刻'}</span>${!closed && isToday ? `<button class="hg-nb" data-act="openNight">夜モード 未完了</button>` : ''}</div>` });
-    if (cur && inside.length) inside.push({ t: now, html: `<div class="hg-it hg-nowrow"><time>${hm(now)}</time><span>いま</span></div>` }); // 中身があるますは、並びの中に「いま」の行（線が文字にかからないように）
-    inside.sort((a, b) => a.t - b.t);
+    rows.sort((a, b) => a.k - b.k || a.o - b.o);
     const busy = segs.some(s => !s.cls && s.a < h1 && s.b > h0);
-    const add = !inside.length && !busy && isToday && h1 > now && S.mcp ? `<button class="hg-add" data-act="calNew" data-arg="${d}@${Math.round((Math.max(h0, now) - d0) / (15 * 6e4)) * 15}" aria-label="${hm(h0)}からの1時間に予定を入れる">${lu('plus', 14)}</button>` : '';
-    const nowLine = cur && !inside.length ? `<div class="hg-now" style="top:${((now - h0) / H * 100).toFixed(1)}%"><span>${hm(now)}</span></div>` : '';
-    out.push(`<li class="hg-h${past ? ' past' : ''}${cur ? ' cur' : ''}" data-ts="${h0}"><time>${new Date(h0).getHours()}</time><div class="hg-cell"><div class="hg-bar" aria-hidden="true">${bar}</div>${nowLine}${inside.map(x => x.html).join('')}${add}</div></li>`);
+    const add = !rows.length && !busy && isToday && h1 > now && S.mcp ? `<button class="hg-add" data-act="calNew" data-arg="${d}@${Math.round((Math.max(h0, now) - d0) / (15 * 6e4)) * 15}" aria-label="${hm(h0)}からの1時間に予定を入れる">${lu('plus', 14)}</button>` : '';
+    const nowLine = cur && !rows.length ? `<div class="hg-now" style="top:${((now - h0) / H * 100).toFixed(1)}%"><span>${hm(now)}</span></div>` : '';
+    out.push(`<li class="hg-h${past ? ' past' : ''}${cur ? ' cur' : ''}${here.some(bx => bx.s < h0) ? ' cont' : ''}" data-ts="${h0}"><time>${new Date(h0).getHours()}</time><div class="hg-cell"><div class="hg-bar" aria-hidden="true">${bar}</div>${nowLine}${rows.map(x => x.html).join('')}${add}</div></li>`);
   }
   return `<ul class="hg" data-day="${d}" aria-label="1時間ごとの流れ">${out.join('')}</ul>`;
 }

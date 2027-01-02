@@ -30,7 +30,7 @@ function api(req) {
   throw new Error('daylog_api: unknown action');
 }
 const ev = (id, title, d, h1, m1, h2, m2) => ({ id, summary: title, start: { dateTime: new Date(at(d, h1, m1)).toISOString() }, end: { dateTime: new Date(at(d, h2, m2)).toISOString() } });
-const EVS = [ev('e1', 'メルカリ出品', D, 13, 0, 14, 0), ev('e2', '動画編集', D, 16, 0, 18, 0), ev('e3', 'ゆいこさん テストプレイ', D, 20, 0, 21, 0), ev('e4', '参加型', D, 22, 0, 1, 0), ev('bed1', '🌙 寝る時刻', D, 2, 30, 2, 45)];
+const EVS = [ev('e0', '散歩', D, 15, 0, 15, 30), ev('e1', 'メルカリ出品', D, 13, 0, 14, 0), ev('e2', '動画編集', D, 16, 0, 18, 0), ev('e3', 'ゆいこさん テストプレイ', D, 20, 0, 21, 0), ev('e4', '参加型', D, 22, 0, 1, 0), ev('bed1', '🌙 寝る時刻', D, 2, 30, 2, 45)];
 const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> boundaries.\n\n<untrusted-data-u1>\n' + JSON.stringify(j) + '\n</untrusted-data-u1>\n\nUse ... <untrusted-data-u1> boundaries.' });
 (async () => {
   const b = await chromium.launch();
@@ -60,6 +60,12 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
       now: now ? now.innerText.replace(/\s+/g, ' ') : null, t15: txt(15), add19: !!(row(19) && row(19).querySelector('.hg-add')), add17: !!(row(17) && row(17).querySelector('.hg-add')), add12: !!(row(12) && row(12).querySelector('.hg-add')),
       bed: txt(2), past: row(12) && row(12).classList.contains('past'), cur: row(15) && row(15).classList.contains('cur') };
   });
+  const BX = await p.evaluate(() => { const rows = [...document.querySelectorAll('ul.hg > li')]; const row = h => rows.find(li => li.querySelector(':scope > time').textContent === String(h));
+    const box = h => { const r = row(h); return r ? [...r.querySelectorAll('.hg-box')].map(b => ({ cls: b.className.replace('hg-box', '').trim().split(/\s+/).filter(c => ['st', 'en', 'fill'].includes(c)).join(' '), head: !!b.querySelector('.hg-bh'), txt: b.innerText.replace(/\s+/g, ' ') })) : null; };
+    const b16 = row(16) && row(16).querySelector('.hg-box'), b17 = row(17) && row(17).querySelector('.hg-box'), l17 = row(17);
+    return { b15: box(15), b16: box(16), b17: box(17), b22: box(22), b23: box(23), b0: box(0),
+      join: b16 && b17 ? Math.round(b17.getBoundingClientRect().top - b16.getBoundingClientRect().bottom) : null, bottom17: b17 && l17 ? Math.round(l17.getBoundingClientRect().bottom - b17.getBoundingClientRect().bottom) : null };
+  });
   await p.screenshot({ path: __dirname + '/.out/grid.png', fullPage: true });
   ok('起床の時から寝る時刻の時まで1時間ずつ', G.labels.join(',') === '10,11,12,13,14,15,16,17,18,19,20,21,22,23,0,1,2', G.labels.join(','));
   ok('起床の行', /10:12\s*起床/.test(G.t10), G.t10);
@@ -69,13 +75,17 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('中身があるますは、並びの中に「いま」（15:05 の記録のあと）', G.now === '15:20 いま' && G.cur && /15:05[\s\S]*15:20\s*いま/.test(G.t15), G.t15);
   ok('過ぎた時は薄く', G.past);
   ok('これからの空いたますに＋（予定のある時・過ぎた時には出さない）', G.add19 && !G.add17 && !G.add12, JSON.stringify([G.add19, G.add17, G.add12]));
+  ok('予定の時間の中の記録と「いま」は枠の中（15:00〜15:30 散歩に 15:05 の記録・15:20 いま）', BX.b15 && BX.b15.length === 1 && BX.b15[0].cls === 'st en' && /散歩[\s\S]*15:05 休憩[\s\S]*15:20 いま/.test(BX.b15[0].txt), JSON.stringify(BX.b15));
+  ok('枠は終わりまで続く：16時に始まり（下まで伸びる）・17時で終わる（18時の線まで）', BX.b16 && BX.b16[0].cls === 'st fill' && BX.b16[0].head && BX.b17 && BX.b17[0].cls === 'en fill' && !BX.b17[0].head, JSON.stringify([BX.b16, BX.b17]));
+  ok('時をまたいだ枠はつながって見える（間は時の線の1px）・18時の線まで', BX.join !== null && BX.join <= 1 && BX.bottom17 !== null && BX.bottom17 <= 1, JSON.stringify([BX.join, BX.bottom17]));
+  ok('日をまたぐ予定（22時〜1時）：22時に始まり・23時は続き・0時で終わる', BX.b22 && BX.b22[0].cls === 'st fill' && BX.b23 && BX.b23[0].cls === 'fill' && BX.b0 && BX.b0[0].cls === 'en fill', JSON.stringify([BX.b22, BX.b23, BX.b0]));
   ok('寝る時刻の行', /2:30\s*寝る時刻/.test(G.bed), G.bed);
   ok('寝る時刻は1行だけ（カレンダーの「🌙 寝る時刻」と重ならない）', (G.bed.match(/寝る時刻/g) || []).length === 1, G.bed);
   // 今日の輪（dh-）：大きい数字と、起床から今までの時間の帯（ゲーム＞予定＞それ以外）
   const DH = await p.evaluate(() => { const s = document.querySelector('.dh'); return s ? { now: s.querySelector('.dh-now').textContent, sub: s.querySelector('.dh-c > span').textContent, st: [...s.querySelectorAll('.dh-st')].map(x => x.innerText.replace(/\s+/g, '')), leg: [...s.querySelectorAll('.dh-row')].map(x => x.innerText.replace(/\s+/g, '')), segs: s.querySelectorAll('.dh-bar i').length, off: +s.querySelector('.dh-arc').getAttribute('stroke-dashoffset') } : null; });
   ok('今日の輪：今の時刻と就寝までの残り', DH && DH.now === '15:20' && DH.sub === '就寝まで 11:10', JSON.stringify(DH));
   ok('今日の輪：大きい数字の並びはなくした（使い方の行と重なるので）', DH && !DH.st.length, DH && DH.st.join(','));
-  ok('時間の使い方：ゲーム2時間5分・予定30分（ゲームと重なる分はゲーム）・それ以外', DH && DH.segs === 3 && DH.leg[0] === 'ゲーム2時間5分' && DH.leg[1] === '予定30分' && /^それ以外\d/.test(DH.leg[2]), DH && DH.leg.join(','));
+  ok('時間の使い方：ゲーム2時間5分・予定50分（ゲームと重なる分はゲーム）・それ以外', DH && DH.segs === 3 && DH.leg[0] === 'ゲーム2時間5分' && DH.leg[1] === '予定50分' && /^それ以外\d/.test(DH.leg[2]), DH && DH.leg.join(','));
   ok('輪は起床から寝る時刻までの進み具合（3割ほど）', DH && DH.off > 180 && DH.off < 220, DH && DH.off);
   await p.click('ul.hg .hg-en button.more'); await p.waitForTimeout(300);
   ok('記録の「…」で操作が出る', !!(await p.$('ul.hg .en-menu')));
