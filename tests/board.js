@@ -14,7 +14,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   const ctx = await b.newContext({ viewport: { width: 1400, height: 860 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('sb-test-auth-token', '{}'); } catch (_) {} });
   // 保存先のフォルダを選ぶ画面の代わりに、ブラウザの中のフォルダ（OPFS）を返す
-  await ctx.addInitScript(() => { window.showDirectoryPicker = async () => { const root = await navigator.storage.getDirectory(); return root.getDirectoryHandle('E-drive', { create: true }); }; });
+  await ctx.addInitScript(() => { window.showDirectoryPicker = async o => { const root = await navigator.storage.getDirectory(); return root.getDirectoryHandle(o && o.id === 'daylog-backup' ? 'Backup' : 'E-drive', { create: true }); }; });
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.hostname !== 'daylog.test') return r.abort();
@@ -30,7 +30,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   check('最初はホワイトボードの大きなファイルを読まない', big.length === 0, big.slice(0, 3));
   const tabs = () => p.$$eval('.leaf .tab', els => els.map(e => (e.classList.contains('on') ? '*' : '') + e.title));
   const idb = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('daylog-desk'); r.onsuccess = () => { const t = r.result.transaction(['boards', 'files']); const a = t.objectStore('boards').getAll(); const f = t.objectStore('files').count(); t.oncomplete = () => res({ boards: a.result, files: f.result }); }; }));
-  const opfs = dir => p.evaluate(async d => { try { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('E-drive'); const h = await root.getDirectoryHandle(d); const out = []; for await (const [n] of h.entries()) out.push(n); return out.sort(); } catch (e) { return null; } }, dir);
+  const opfs = (dir, top = 'E-drive') => p.evaluate(async ([d, t]) => { try { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(t); const h = await root.getDirectoryHandle(d); const out = []; for await (const [n] of h.entries()) out.push(n); return out.sort(); } catch (e) { return null; } }, [dir, top]);
 
   await p.click('.sb nav .sb-row:has-text("ホワイトボード")'); await p.waitForTimeout(300);
   check('サイドバーからホワイトボードの一覧', JSON.stringify(await tabs(p)) === '["今日","*ホワイトボード"]' && await p.isVisible('.bl-none'), await tabs(p));
@@ -83,6 +83,19 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await p.click('.tab:has-text("ボード 1")'); await p.waitForSelector('.excalidraw canvas', { timeout: 15000 }); await p.waitForTimeout(1000);
   check('フォルダから開いても描いたものと画像が戻る', await p.evaluate(i => { const a = window['__board_' + i]; return a.getSceneElements().length === 2 && !!a.getFiles().img1; }, id));
 
+  // 控えのフォルダ（E: が壊れても残るように）
+  await p.click('.tab:has-text("ホワイトボード")'); await p.waitForTimeout(200);
+  check('控えは最初「なし」', (await p.$$eval('.bl-where-v', es => es.map(e => e.textContent)))[1] === 'なし');
+  await p.click('.bl-where .btn-sub:has-text("控えを選択")'); await p.waitForTimeout(800);
+  check('控えを選ぶと今あるボードと画像を写す', JSON.stringify(await opfs('boards', 'Backup')) === JSON.stringify([id + '.excalidraw']) && JSON.stringify(await opfs('images', 'Backup')) === '["img1.png"]', [await opfs('boards', 'Backup'), await opfs('images', 'Backup')]);
+  check('控えの行に名前', (await p.$$eval('.bl-where-v', es => es.map(e => e.textContent)))[1].startsWith('Backup'));
+  await p.screenshot({ path: path.join(__dirname, '.out', 'board-backup.png') });
+  await p.click('.tab:has-text("ボード 1")'); await p.waitForTimeout(300);
+  await p.evaluate(i => { const a = window['__board_' + i]; const el = a.getSceneElements()[0]; a.updateScene({ elements: [...a.getSceneElements(), { ...el, id: 'added1', x: el.x + 300, version: 1, versionNonce: 7 }] }); }, id);
+  await p.waitForTimeout(2500);
+  const bkFile = await p.evaluate(async i => JSON.parse(await (await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Backup')).getDirectoryHandle('boards')).getFileHandle(i + '.excalidraw')).getFile()).text()), id);
+  check('描き足すと控えにも書く', bkFile.elements.length === 3, bkFile.elements.length);
+
   // 名前の変更・削除
   await p.click('.tab:has-text("ホワイトボード")'); await p.waitForTimeout(200);
   await p.click('.bl-card', { button: 'right' }); await p.click('.menu button:has-text("名前を変更")');
@@ -91,6 +104,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await p.click('.bl-card', { button: 'right' }); await p.click('.menu button:has-text("削除")'); await p.waitForTimeout(500);
   check('削除すると trash/ に移る', JSON.stringify(await opfs('trash')) === JSON.stringify([id + '.excalidraw']) && JSON.stringify(await opfs('boards')) === '[]');
   check('一覧は「ボードなし」', await p.isVisible('.bl-none'));
+  check('削除しても控えには残る', JSON.stringify(await opfs('boards', 'Backup')) === JSON.stringify([id + '.excalidraw']));
   await p.click('.tab:has-text("企画の流れ")'); await p.waitForTimeout(300);
   check('削除したボードのタブは「ボードなし」', (await p.textContent('.native:not([hidden]) .bd-msg')).startsWith('ボードなし'));
   await p.screenshot({ path: path.join(__dirname, '.out', 'board-list.png') });

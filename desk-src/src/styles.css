@@ -158,6 +158,8 @@ button.btn-main { border: 0; cursor: pointer; font: inherit; }
 .bl-where { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 16px; border-radius: 16px; background: var(--g-bg); border: 1px solid var(--g-bd); box-shadow: var(--g-hi); color: var(--fg-2); margin-bottom: 24px; }
 .bl-where-l { font-size: 13px; color: var(--fg-3); }
 .bl-where-v { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-where:has(+ .bl-where) { margin-bottom: 8px; }
+.bl-where-v.bad { color: var(--danger); }
 .bl-err { color: var(--danger); margin-bottom: 16px; }
 .bl-none { color: var(--fg-3); padding: 32px 0; text-align: center; }
 .bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }

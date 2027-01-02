@@ -88,6 +88,7 @@ export async function putFiles(files: BinaryFile[]) {
       const dir = await sub('images'); const name = `${f.id}.${EXT[f.mimeType] ?? 'bin'}`;
       if (!(await exists(dir, name))) await writeFile(dir, name, toBlob(f.dataURL));
     } else await idb('files', 'readwrite', s => { s.put(f, f.id); });
+    await mirror(async dir => { const im = await dir.getDirectoryHandle('images', { create: true }); const name = `${f.id}.${EXT[f.mimeType] ?? 'bin'}`; if (!(await exists(im, name))) await writeFile(im, name, toBlob(f.dataURL)); });
   }
 }
 export async function getFiles(ids: string[]): Promise<BinaryFile[]> {
@@ -143,6 +144,7 @@ export async function putBoard(b: BoardDoc) {
   if (!safe(b.id)) throw new Error('ボードの番号が不正');
   if (useFolder()) await writeFile(await sub('boards'), `${b.id}.excalidraw`, toFile(b));
   else await idb('boards', 'readwrite', s => { s.put(b, b.id); });
+  await mirror(async dir => writeFile(await dir.getDirectoryHandle('boards', { create: true }), `${b.id}.excalidraw`, toFile(b)));
   changed();
 }
 export async function newBoard(name: string): Promise<BoardMeta> {
@@ -170,4 +172,58 @@ async function migrate() {
   for (const b of boards) if (safe(b.id) && !(await exists(bd, `${b.id}.excalidraw`))) await writeFile(bd, `${b.id}.excalidraw`, toFile(b));
   await idb('files', 'readwrite', s => { s.clear(); });
   await idb('boards', 'readwrite', s => { s.clear(); });
+}
+
+/* ───── 控えのフォルダ（保存先のほかにもう1つ。E: が壊れても残るように） ─────
+   ・保存するたびに、同じ形（boards/・images/）で控えにも書く。控えからは消さない（削除したボードも控えには残る）
+   ・Google ドライブ（パソコン版）や OneDrive が同期しているフォルダを選べば、ネットにも残る
+   ・控えに書けなくても、保存そのものは止めない（状態に「控え失敗」と出す） */
+export type BackupState = FolderState & { at?: number; err?: string };
+let backup: Dir | null = null; let backupOk = false; let backupErr = ''; let backupAt = 0;
+async function mirror(f: (dir: FileSystemDirectoryHandle) => Promise<unknown>) {
+  if (!backup || !backupOk) return;
+  try { await f(backup); backupErr = ''; backupAt = Date.now(); await kvSet('backupAt', backupAt); }
+  catch (e) { backupErr = (e as Error).message || '書き込み失敗'; }
+}
+export async function backupState(): Promise<BackupState> {
+  if (!backup) backup = (await kvGet<Dir>('backup').catch(() => undefined)) ?? null;
+  if (!backupAt) backupAt = (await kvGet<number>('backupAt').catch(() => undefined)) ?? 0;
+  if (!backup) return canPick() ? { kind: 'none' } : { kind: 'unsupported' };
+  backupOk = await perm(backup, false).catch(() => false);
+  return backupOk ? { kind: 'ok', name: backup.name, at: backupAt || undefined, err: backupErr || undefined } : { kind: 'prompt', name: backup.name };
+}
+export async function pickBackup(): Promise<BackupState> {
+  const pick = (window as unknown as { showDirectoryPicker: (o: unknown) => Promise<Dir> }).showDirectoryPicker;
+  const h = await pick({ id: 'daylog-backup', mode: 'readwrite', startIn: 'documents' });
+  if (!(await perm(h, true))) throw new Error('フォルダの許可なし');
+  if (folder && (await folder.isSameEntry(h))) throw new Error('保存先と同じフォルダ');
+  backup = h; backupOk = true; await kvSet('backup', h);
+  await backupAll();
+  return backupState();
+}
+export async function grantBackup(): Promise<boolean> {
+  if (!backup) return false;
+  backupOk = await perm(backup, true).catch(() => false);
+  if (backupOk) await backupAll();
+  changed(); return backupOk;
+}
+export async function forgetBackup() { backup = null; backupOk = false; await kvSet('backup', null); changed(); }
+// 今あるボードと画像を全部控えに写す（ボードは上書き、画像はないものだけ）。写した数を返す
+export async function backupAll(): Promise<number> {
+  if (!backup || !backupOk) return 0;
+  let n = 0;
+  const list = await listBoards();
+  for (const m of list) {
+    const b = await getBoard(m.id); if (!b) continue;
+    const files = await getFiles(b.scene.fileIds);
+    await mirror(async dir => {
+      await writeFile(await dir.getDirectoryHandle('boards', { create: true }), `${b.id}.excalidraw`, toFile(b));
+      const im = await dir.getDirectoryHandle('images', { create: true });
+      for (const f of files) { const name = `${f.id}.${EXT[f.mimeType] ?? 'bin'}`; if (!(await exists(im, name))) await writeFile(im, name, toBlob(f.dataURL)); }
+    });
+    if (!backupErr) n++;
+  }
+  changed();
+  if (backupErr) throw new Error(backupErr);
+  return n;
 }
