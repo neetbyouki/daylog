@@ -228,7 +228,7 @@ function entryEditor(e) {
     <div class="ee-row">${sel('mood', '気分')}${sel('body', '体調')}<label class="ee-f"><input type="checkbox" id="ee-nap" ${draft('ee-nap', e.nap ? 'on' : '') ? 'checked' : ''} data-onchg="eeNap">${lu('bed', 14)}昼寝</label><span class="spacer"></span><button class="btn ghost sm" data-act="entryEditCancel">やめる</button><button class="btn primary sm" data-act="entrySave" data-arg="${e.id}">保存</button></div></div>`;
 }
 // 就寝・寝る時刻の予定（今日の流れでは控えめな1行にする。時間の幅は持たせない）
-const isBedEv = x => /^🌙\s*就寝/.test(x.title || '');
+const isBedEv = x => /^🌙\s*(就寝|寝る時刻)/.test(x.title || ''); // 🌙 寝る時刻（予定）・🌙 就寝（締めたあと）・🌙 就寝の目安（前の名前）
 // 予定の名前：先頭の 🌙／☀（Daylogが入れる予定の印）はアイコンにする。カレンダーの名前そのものは変えない
 function evTitleHTML(title) {
   const t = String(title || '');

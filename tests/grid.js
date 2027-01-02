@@ -30,7 +30,7 @@ function api(req) {
   throw new Error('daylog_api: unknown action');
 }
 const ev = (id, title, d, h1, m1, h2, m2) => ({ id, summary: title, start: { dateTime: new Date(at(d, h1, m1)).toISOString() }, end: { dateTime: new Date(at(d, h2, m2)).toISOString() } });
-const EVS = [ev('e1', 'メルカリ出品', D, 13, 0, 14, 0), ev('e2', '動画編集', D, 16, 0, 18, 0), ev('e3', 'ゆいこさん テストプレイ', D, 20, 0, 21, 0), ev('e4', '参加型', D, 22, 0, 1, 0), ev('bed1', '🌙 就寝の目安', D, 2, 30, 2, 45)];
+const EVS = [ev('e1', 'メルカリ出品', D, 13, 0, 14, 0), ev('e2', '動画編集', D, 16, 0, 18, 0), ev('e3', 'ゆいこさん テストプレイ', D, 20, 0, 21, 0), ev('e4', '参加型', D, 22, 0, 1, 0), ev('bed1', '🌙 寝る時刻', D, 2, 30, 2, 45)];
 const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> boundaries.\n\n<untrusted-data-u1>\n' + JSON.stringify(j) + '\n</untrusted-data-u1>\n\nUse ... <untrusted-data-u1> boundaries.' });
 (async () => {
   const b = await chromium.launch();
@@ -70,6 +70,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   ok('過ぎた時は薄く', G.past);
   ok('これからの空いたますに＋（予定のある時・過ぎた時には出さない）', G.add19 && !G.add17 && !G.add12, JSON.stringify([G.add19, G.add17, G.add12]));
   ok('寝る時刻の行', /2:30\s*寝る時刻/.test(G.bed), G.bed);
+  ok('寝る時刻は1行だけ（カレンダーの「🌙 寝る時刻」と重ならない）', (G.bed.match(/寝る時刻/g) || []).length === 1, G.bed);
   // 今日の輪（dh-）：大きい数字と、起床から今までの時間の帯（ゲーム＞予定＞それ以外）
   const DH = await p.evaluate(() => { const s = document.querySelector('.dh'); return s ? { now: s.querySelector('.dh-now').textContent, sub: s.querySelector('.dh-c > span').textContent, st: [...s.querySelectorAll('.dh-st')].map(x => x.innerText.replace(/\s+/g, '')), leg: [...s.querySelectorAll('.dh-row')].map(x => x.innerText.replace(/\s+/g, '')), segs: s.querySelectorAll('.dh-bar i').length, off: +s.querySelector('.dh-arc').getAttribute('stroke-dashoffset') } : null; });
   ok('今日の輪：今の時刻と就寝までの残り', DH && DH.now === '15:20' && DH.sub === '就寝まで 11:10', JSON.stringify(DH));
