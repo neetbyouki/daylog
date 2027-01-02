@@ -101,7 +101,7 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   await p.fill('#task-title', '動画の構成を書く'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   const tid = await p.evaluate(() => { const b = document.querySelector('[data-act="taskDone"]'); return b && b.dataset.arg; });
   if (tid) { await slow(0.2); await p.click(`[data-act="taskDone"][data-arg="${tid}"]`); await p.waitForTimeout(150); const row = await p.$(`[data-act="taskUndo"][data-arg="${tid}"]`); ok('タスクを終えると印が描かれる', await p.evaluate(id => document.querySelector(`[data-act="taskUndo"][data-arg="${id}"]`).classList.contains('fx'), tid)); await p.screenshot({ path: 'mo-check.png', clip: { x: 0, y: 0, width: 420, height: 500 } }); await slow(1); await p.waitForTimeout(800);
-    ok('知らせ（toast）は下から出る', await p.evaluate(() => getComputedStyle(document.querySelector('.toast')).animationName === 't-toast')); }
+    ok('知らせ（toast）は黒い島からふくらむ（新しい見た目）', await p.evaluate(() => getComputedStyle(document.querySelector('.toast')).animationName === 'fx-island')); }
   else ok('タスクが見つからない', false);
   // 足す・消す・押す
   await p.click('[data-act="go"][data-arg="memos"]'); await p.waitForTimeout(500);

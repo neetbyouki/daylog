@@ -32,7 +32,7 @@
 | 場所 | 中身 |
 |---|---|
 | `index.html` | 見た目（CSS）と骨組み。新しい見た目の元は `theme/nova.css` → `python3 tools/build_theme.py` で反映 |
-| `app/*.js` | 本体の部品。読む順は `app/parts.json`（core → drag → calendar → today → tasks → memos → sky → night → settings → main）。全部つないで1つの関数の中で動くので、部品どうしで名前をそのまま使える。一番外ですぐ動く文は、先に読む部品の const/let しか使えない |
+| `app/*.js` | 本体の部品。読む順は `app/parts.json`（core → drag → calendar → today → tasks → memos → sky → night → settings → fx → main）。全部つないで1つの関数の中で動くので、部品どうしで名前をそのまま使える。一番外ですぐ動く文は、先に読む部品の const/let しか使えない |
 | `store.js` | 記録の置き場（両方の版で共通。送る箱・端末の控え・取り直し） |
 | `boot.js` | Web版のつなぎ（ログイン・Supabase・カレンダーの中継）。`VERSION` がある |
 | `claude/shim.js` | claude.ai 版のつなぎ（Supabase コネクタの `api_daylog.call` だけを呼ぶ） |
@@ -52,7 +52,7 @@
 - 新しいアカウントの登録はデータベースのトリガーで止めている（持ち主だけ）
 
 ### CSS の名前の頭（ぶつけない）
-`t2-` PCで広いときの今日の画面（右にタスク）／`yk-` 自分との約束／`nv-` 夜の振り返り／`nr-` 夜モード（前から）／`gm-` ゲームの帯／`vg-` VALO の解禁／`hg-` 今日の流れの1時間1ます／`dh-` 今日の輪／`am-` 朝の画面
+`t2-` PCで広いときの今日の画面（右にタスク）／`yk-` 自分との約束／`nv-` 夜の振り返り／`nr-` 夜モード（前から）／`gm-` ゲームの帯／`vg-` VALO の解禁／`hg-` 今日の流れの1時間1ます／`dh-` 今日の輪／`am-` 朝の画面／`fx-` ワクワクの動き（app/fx.js）
 
 ## 出し方（毎回この順）
 1. 直す（`index.html`・`app/*.js`。つなぎの違いが要るときだけ `boot.js`／`claude/shim.js`）

@@ -124,7 +124,7 @@ function todayHeroHTML(d) {
   const ring = `<svg class="dh-ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dh-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="dh-s0"/><stop offset="1" class="dh-s1"/></linearGradient></defs>
     <circle cx="60" cy="60" r="${R}" class="dh-track"/><circle cx="60" cy="60" r="${R}" class="dh-arc" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(1)}" transform="rotate(-90 60 60)"/>
     ${frac > 0.01 ? `<circle cx="${(60 + R * Math.cos(ang)).toFixed(1)}" cy="${(60 + R * Math.sin(ang)).toFixed(1)}" r="4.5" class="dh-dot"/>` : ''}</svg>`;
-  const pill = st.label ? (st.act ? `<button class="dh-pill" data-act="${st.act}">${esc(st.label)}</button>` : `<span class="dh-pill">${esc(st.label)}</span>`) : '';
+  const pill = st.label ? (st.act ? `<button class="dh-pill" data-act="${st.act}"><span class="dh-pl">${esc(st.label)}</span></button>` : `<span class="dh-pill"><span class="dh-pl">${esc(st.label)}</span></span>`) : '';
   // 起床から今まで（締めたらそこまで）
   const mix = dayMix(d, from, Math.min(now, closed || now));
   const tot = mix.ev + mix.gm + mix.etc;
@@ -136,14 +136,14 @@ function todayHeroHTML(d) {
       ${row('gm', 'ゲーム', mix.gm, gmTip)}${row('ev', '予定', mix.ev)}${row('etc', 'それ以外', mix.etc)}` : `<div class="dh-empty">起床の記録なし</div>`;
   // 完了したタスク
   const done = doneToday(d);
-  const doneHTML = `<div class="dh-sec"><div class="dh-h"><span>完了</span><b>${done.length}</b></div>${done.length ? `<ul class="dh-done">${done.map(t => `<li><span class="dh-ck">${lu('check', 12)}</span><span class="t">${esc(t.title)}</span><time>${hm(t.doneAt)}</time></li>`).join('')}</ul>` : '<div class="dh-empty">なし</div>'}</div>`;
+  const doneHTML = `<div class="dh-sec"><div class="dh-h"><span>完了</span><b data-tick="done">${done.length}</b></div>${done.length ? `<ul class="dh-done">${done.map((t, i) => `<li style="--i:${i}"><span class="dh-ck">${lu('check', 12)}</span><span class="t">${esc(t.title)}</span><time>${hm(t.doneAt)}</time></li>`).join('')}</ul>` : '<div class="dh-empty">なし</div>'}</div>`;
   // ひとことメモ
   const ms = memosToday(d);
-  const memoHTML = `<div class="dh-sec"><div class="dh-h"><span>メモ</span>${ms.length ? `<b>${ms.length}</b>` : ''}${info('メモ画面の「ひとこと」に入る')}</div>
+  const memoHTML = `<div class="dh-sec"><div class="dh-h"><span>メモ</span>${ms.length ? `<b data-tick="memo">${ms.length}</b>` : ''}${info('メモ画面の「ひとこと」に入る')}</div>
     ${ms.length ? `<ul class="dh-memo">${ms.map(m => `<li><time>${hm(m.createdAt)}</time><span class="t">${esc(m.text)}</span></li>`).join('')}</ul>` : ''}
     <div class="dh-in"><input class="field" id="dh-memo" data-draft placeholder="ひとこと" value="${esc(draft('dh-memo'))}" data-enter="heroMemo" aria-label="ひとことメモ"><button class="iconbtn" data-act="heroMemo" aria-label="メモを追加">${lu('plus', 18)}</button></div></div>`;
-  return `<section class="dh st-${st.k}" aria-label="今日の進み具合">
-    <div class="dh-top"><div class="dh-dial">${ring}<div class="dh-c"><b class="dh-now">${hm(now)}</b><span>${sub}</span></div>${pill}</div>
+  return `<section class="dh st-${st.k}" aria-label="今日の進み具合"><i class="dh-glare" aria-hidden="true"></i>
+    <div class="dh-top"><div class="dh-dial">${ring}<div class="dh-c"><b class="dh-now">${[...hm(now)].map(c => `<span class="dg">${c}</span>`).join('')}</b><span>${sub}</span></div>${pill}</div>
       <div class="dh-use">${span}${use}</div></div>
     <div class="dh-low">${doneHTML}${memoHTML}</div>
   </section>`;

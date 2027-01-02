@@ -187,7 +187,7 @@ h2.sec .r{letter-spacing:0;font-size:12px}
 .dh-dot{fill:var(--r0);filter:drop-shadow(0 0 6px var(--rg))}
 .dh-c{position:absolute;left:0;top:0;width:120px;height:120px;display:grid;place-content:center;justify-items:center;text-align:center}
 .dh-now{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
-.dh-c span{margin-top:4px;font-size:11px;line-height:1.3;color:var(--fg-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dh-c > span{margin-top:4px;font-size:11px;line-height:1.3;color:var(--fg-3);white-space:nowrap;font-variant-numeric:tabular-nums}
 .dh-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;border:1px solid color-mix(in oklab,var(--r1) 45%,transparent);background:color-mix(in oklab,var(--r1) 14%,transparent);color:var(--r0);font:inherit;font-size:11px;font-weight:600;white-space:nowrap}
 .dh-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--r1);box-shadow:0 0 8px var(--r1)}
 button.dh-pill{cursor:pointer}
@@ -218,6 +218,59 @@ button.dh-pill{cursor:pointer}
 .dh-in{display:flex;gap:8px;margin-top:8px}
 .dh-in .field{flex:1;min-width:0;height:40px}
 @media (prefers-reduced-motion:reduce){.dh-arc,.dh::before{transition:none}}
+/* ワクワクの動き（fx-。動かすのは app/fx.js。参考：Magic UI・React Bits・Aceternity UI・Evil Charts・beUI。考え方だけ借りて書き直した） */
+@property --fx-a{syntax:'<angle>';initial-value:0deg;inherits:false}
+/* 今日の輪の背景：色のついた光がゆっくり漂う（React Bits の Aurora） */
+.dh::before{animation:dh-aurora 18s ease-in-out infinite alternate}
+@keyframes dh-aurora{0%{translate:0 0;scale:1}50%{translate:40% 10%;scale:1.25}100%{translate:10% 30%;scale:.9}}
+/* 指した所がほんのり光る（Aceternity の Glare Card） */
+.dh-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.07),transparent 60%);transition:opacity 300ms var(--t-ease)}
+@media (hover:hover){.dh:hover .dh-glare{opacity:1}}
+/* VALO 解禁：縁を緑の光が回る（Magic UI の Border Beam） */
+.dh.st-valo::after,.dh.st-done::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:conic-gradient(from var(--fx-a),transparent 0 70%,color-mix(in oklab,var(--r1) 70%,transparent) 85%,var(--r0) 90%,transparent 96%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:fx-beam 5s linear infinite}
+.dh.st-done::after{animation-duration:12s;opacity:.6}
+@keyframes fx-beam{to{--fx-a:360deg}}
+/* 状態の札の文字に光が流れる（React Bits の Shiny Text） */
+.dh.st-valo .dh-pl,.dh.st-done .dh-pl,.fx-shine{background:linear-gradient(110deg,var(--r0,#fff) 35%,#fff 50%,var(--r0,#fff) 65%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:fx-shine 2.8s linear infinite}
+.dh.st-valo .dh-pl{background-image:linear-gradient(110deg,#86efac 35%,#fff 50%,#86efac 65%)}
+@keyframes fx-shine{from{background-position:125% 0}to{background-position:-125% 0}}
+/* 開いて最初の1回：帯が伸び、完了の行が順に出て、点がふっと乗る（Evil Charts の出方） */
+.dh.fx-intro .dh-bar i{transform-origin:left;animation:fx-grow 900ms 200ms cubic-bezier(.2,.8,.2,1) both}
+.dh.fx-intro .dh-done li{animation:fx-up 420ms calc(300ms + var(--i,0) * 60ms) var(--t-ease) both}
+.dh.fx-intro .dh-dot{animation:fx-fade 300ms 1000ms both}
+.dh.fx-intro .dh-row{animation:fx-up 420ms 250ms var(--t-ease) both}
+@keyframes fx-grow{from{transform:scaleX(0)}}
+@keyframes fx-up{from{opacity:0;translate:0 6px}}
+@keyframes fx-fade{from{opacity:0}}
+/* 状態（色）が変わった瞬間：輪がひと光り */
+.dh.fx-flash .dh-ring{animation:fx-flash 900ms var(--t-ease)}
+@keyframes fx-flash{30%{filter:drop-shadow(0 0 18px var(--r1)) brightness(1.4);scale:1.04}}
+/* 時刻：変わった桁だけ下からめくれる（Aceternity の Text Flipping Board） */
+.dh-now{display:inline-flex;overflow:hidden}
+.dh-now .dg{display:inline-block}
+.dh-now .fx-roll{animation:fx-roll 520ms cubic-bezier(.2,1.2,.4,1) both}
+@keyframes fx-roll{from{translate:0 70%;opacity:0;filter:blur(3px)}}
+/* 体調を選んだ瞬間：波紋（Magic UI の Ripple） */
+.mode.fx-rip{position:relative}
+.mode.fx-rip::before{content:'';position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid var(--c,#fff);pointer-events:none;animation:fx-rip 700ms var(--t-ease) both}
+@keyframes fx-rip{from{scale:.2;opacity:.9}to{scale:6;opacity:0}}
+/* 紙ふぶき・つぶの紙（画面いっぱい・押せない） */
+.fx-cv{position:fixed;inset:0;width:100vw;height:100vh;z-index:90;pointer-events:none}
+/* 朝の画面：題が1文字ずつぼかしから出て、中身が上から順に出る（React Bits の Blur Text）。開いたときだけ */
+.fx-blur span{display:inline-block}
+.entering .fx-blur span{animation:fx-blur 600ms calc(var(--i) * 55ms) cubic-bezier(.2,.8,.2,1) both}
+@keyframes fx-blur{from{opacity:0;filter:blur(10px);translate:0 6px}}
+.entering .am > :not(h3):not(.eyebrow){animation:fx-up 480ms var(--t-ease) both}
+.entering .am > :nth-child(3){animation-delay:240ms}.entering .am > :nth-child(4){animation-delay:290ms}.entering .am > :nth-child(5){animation-delay:340ms}.entering .am > :nth-child(6){animation-delay:390ms}.entering .am > :nth-child(7){animation-delay:440ms}.entering .am > :nth-child(8){animation-delay:490ms}.entering .am > :nth-child(9){animation-delay:540ms}.entering .am > :nth-child(n+10){animation-delay:590ms}
+/* お知らせ：黒い島がふくらんで出る（beUI の Dynamic Island） */
+html:not(.classic) .toast{background:#000;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:10px 20px;box-shadow:0 12px 32px -8px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);animation:fx-island 520ms cubic-bezier(.2,1.3,.35,1) both}
+html:not(.classic) .toast > *{animation:fx-fade 240ms 160ms both}
+@keyframes fx-island{from{clip-path:inset(0 calc(50% - 16px) round 999px);opacity:.4;scale:.9}60%{opacity:1}to{clip-path:inset(0 0 round 999px)}}
+/* 控えめの設定・視差効果を減らす：全部止める */
+:root[data-motion="calm"] .dh::before,:root[data-motion="calm"] .dh::after,:root[data-motion="calm"] .dh-pl,:root[data-motion="calm"] .fx-shine,:root[data-motion="calm"] .toast,:root[data-motion="calm"] .toast > *{animation:none!important}
+:root[data-motion="calm"] .dh-pl{color:inherit;background:none}
+:root[data-motion="calm"] .dh.st-valo .dh-pl,:root[data-motion="calm"] .dh.st-done .dh-pl{color:var(--r0)}
+@media (prefers-reduced-motion:reduce){.dh::before,.dh::after,.dh-pl,.toast,.toast > *,.fx-blur span,.entering .am > *{animation:none!important}.dh-pl{color:inherit!important;background:none!important}}
 /* 1時間1ますの中の記録：ふつうの流れと同じ見た目（.flow の記録のルールを写したもの） */
 .hg .c2{min-width:0;line-height:var(--row)}
 .hg button.more{float:right;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:8px;padding:0;border:0;border-radius:8px;background:none;color:var(--fg-3)}

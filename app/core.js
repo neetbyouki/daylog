@@ -473,9 +473,10 @@ function paintNow() {
   if (t !== last.toast) { $('#app-toast').innerHTML = t; last.toast = t; }
   restoreFocus(fx);
   tapBack(); if (changedMain) enterRun(kind); slideRun(slides);
-  if (changedMain) afterMain();
+  if (changedMain) afterMain(); 
   else if (S.view === 'memos' && S.nOpen) NE.sync();
   else if (S.view === 'sky' && galaxyOk() && $('#gx-host')) window.DaylogGalaxy.attach($('#gx-host'), galaxyApi());
+  fxAfter();
 }
 function captureFocus() {
   const a = document.activeElement; if (!a || !a.id) return null;

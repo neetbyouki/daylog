@@ -44,7 +44,7 @@ function sheetHTML() {
     const evHTML = evs.length || ads.length ? `<ul class="am-ev">${ads.map(x => `<li><time>終日</time><i style="--c:${calOfKey(x.cal).color}"></i><span>${esc(x.title)}</span></li>`).join('')}${evs.map(x => `<li><time>${hm(x.start)}</time><i style="--c:${calOfKey(x.cal).color}"></i><span>${esc(x.title)}</span></li>`).join('')}</ul>` : '<div class="am-none">なし</div>';
     const goal = (l, gs) => gs.length ? `<div class="am-goal"><span class="k">${l}</span><span>${gs.map(g => esc(g.title)).join('・')}</span></div>` : '';
     const sec = (title, body, extra = '') => `<section class="am-sec"><div class="am-h"><span>${title}</span>${extra}</div>${body}</section>`;
-    return `<div class="sheet"><div class="card am"><div class="eyebrow">${dayLabel(d)}</div><h3>今日の準備</h3>
+    return `<div class="sheet"><div class="card am"><div class="eyebrow">${dayLabel(d)}</div><h3 class="fx-blur" aria-label="今日の準備">${[...'今日の準備'].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join('')}</h3>
       <div class="am-meta">${meta}</div>
       ${yesterdayNightHTML()}
       ${sec('体調', modeRow)}
