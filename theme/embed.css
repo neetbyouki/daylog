@@ -60,6 +60,9 @@ html.embed .overlay.tm{background:var(--bg-0)}
 html.embed .tm-track{stroke-width:6;fill:none;stroke:var(--bg-3)}
 html.embed .tm-arc{stroke-width:6;filter:none}
 html.embed .tm-go{box-shadow:none}
+html.embed .tm-ic.primary{background:var(--sel);color:var(--on-sel);box-shadow:none}
+html.embed .tm-ic.primary:disabled,html.embed .tm-ic.primary[aria-disabled="true"]{background:var(--bg-3);color:var(--t-3)}
+html.embed .tm-ic.big{width:64px;height:64px}
 
 /* ノート：落ち着いた編集画面。道具の帯は細く、本文は読みやすい幅。広いときは右に情報の列 */
 html.embed .ne-top{height:var(--h-bar);padding:0 8px 0 12px;margin:0 -16px;border-bottom:1px solid var(--bd)}
@@ -82,3 +85,22 @@ html.embed .ne-body a[data-note]{color:var(--acc-t);text-decoration:none;border-
   html.embed .ne-side{display:block;position:fixed;top:0;right:0;bottom:0;width:232px;overflow:auto;padding:12px 8px;background:var(--bg-1);border-left:1px solid var(--bd);font-size:var(--fs-small);z-index:25}
   html.embed .ne-bl{display:none}
 }
+
+/* 今日：広いパネルは2列（左：輪・体調・約束・VALO／右：今日の流れ）。.tdc はスマホでは何もしない */
+@media (min-width:1000px){
+  html.embed[data-view="today"] .main{max-width:1280px}
+  html.embed .tdc{display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);gap:24px;align-items:start}
+  html.embed .tdc-l{position:sticky;top:calc(var(--h-bar) + 8px)}
+  html.embed .tdc-r>:first-child{margin-top:0}
+  html.embed[data-view="today"] .composer{left:max(0px,calc((100vw - 1280px) / 2))!important;right:auto;width:472px}
+  html.embed[data-view="today"] .composer .in{max-width:none}
+  html.embed[data-view="today"] .frame.has-composer{padding-bottom:24px}
+  html.embed .tdc-l{padding-bottom:96px}
+}
+
+/* カレンダー：枠は平ら、週の表はパネルの高さいっぱい。操作は小さく */
+html.embed .wk,html.embed .mo{border-radius:var(--r-2);box-shadow:none;background:var(--bg-0);border-color:var(--bd)}
+html.embed .wk-scroll{max-height:calc(100vh - 256px)}
+html.embed .seg{border-radius:var(--r-2)}
+html.embed .seg button{border-radius:var(--r-1);min-height:28px;height:28px;padding:0 12px;font-size:var(--fs-small)}
+html.embed .top .btn{height:28px;min-height:28px;padding:0 10px;border-radius:var(--r-2);font-size:var(--fs-small);box-shadow:none}

@@ -30,7 +30,7 @@ node tests/run.js promises tm # 一部だけ
 | drag / motion / jitter | ドラッグ／画面の動き／左右のずれ |
 | board | PC画面のボード（Excalidraw）：最初は読まない・新規・描いて自動保存・読み直し・保存先のフォルダ（作り物の OPFS）へ移す・画像は images/・削除は trash/・まだない機能の知らせ |
 | webembed | Web版のつなぎ（boot.js）：ログインのあと URL の ?embed=・&note= を消さない（PC画面のパネルが「今日」になる不具合） |
-| panels | PC画面のパネル用の画面：?embed=notes（ノートだけ）・?embed=memos（ひとことだけ）・?embed=timer（タイマーだけ・閉じない）。タイマーは別のパネルと同じ。スマホは今まで通り |
+| panels | PC画面のパネル用の画面（題の帯・今日の2列・ノートの情報の列・右クリック）：?embed=notes（ノートだけ）・?embed=memos（ひとことだけ）・?embed=timer（タイマーだけ・閉じない）。タイマーは別のパネルと同じ。スマホは今まで通り |
 | links | ノートのリンク（[[ の候補・新規ノート・押して移動・バックリンク・名前の追従・消したノート・行頭の記号）と、PC画面の中でノートを開いたときの知らせ |
 | desk | PC画面（desk/）：サイドバー・タブ・右クリック・コマンド検索・保存と復元・分割・境目・パネルをまたぐドラッグ・スペース・Phase 1 からの引っ越し、今の画面の埋め込みの形（?embed=）。先に `cd desk-src && npm run build` |
 | allday | 終日の予定 |

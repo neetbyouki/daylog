@@ -256,3 +256,11 @@ h2.sec{font-size:13px;color:var(--fg-2)}
 .tasks.dense .task .chips{margin-top:2px;gap:4px}
 /* ノートの右の情報の列は、PC画面のパネルで広いときだけ（theme/embed.css） */
 .ne-side{display:none}
+/* 右クリックのメニュー（app/main.js の cmOpen。PC画面の枠の .menu と同じ形） */
+.cm{position:fixed;z-index:200;min-width:180px;padding:4px;border-radius:var(--r-2);background:var(--bg-float);-webkit-backdrop-filter:var(--blur-float);backdrop-filter:var(--blur-float);border:1px solid var(--bd-2);box-shadow:var(--sh-float)}
+.cm hr{border:0;border-top:1px solid var(--bd);margin:4px 0}
+.cm button{display:flex;align-items:center;gap:10px;width:100%;height:28px;padding:0 8px;border:0;border-radius:var(--r-1);background:none;color:var(--t-1);font:inherit;font-size:var(--fs-ui);text-align:left}
+.cm button.danger{color:var(--rose)}
+.cm-k{margin-left:auto;padding-left:16px;font-size:var(--fs-meta);color:var(--t-3)}
+.cm button:focus-visible{outline:none;background:var(--bg-3)}
+@media (hover:hover){.cm button:hover{background:var(--bg-3)}}

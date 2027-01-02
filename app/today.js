@@ -66,12 +66,15 @@ function todayView() {
   let h = headerHTML(dayLabel(d), sub, actions);
   h += yesterdayNightHTML();
   h += alldayHTML(d);
+  h += '<div class="tdc"><div class="tdc-l">'; // PC画面の広いパネルでは2列（左：輪・体調・約束／右：今日の流れ）。スマホは1列のまま
   h += todayHeroHTML(d);
   h += `<div class="modes" role="group" aria-label="今日の体調">${Object.entries(MODES).map(([k, m]) => `<button class="mode" style="--c:${m.c}" data-act="setMode" data-arg="${k}" aria-pressed="${mode === k}" title="${m.hint}">${m.label}</button>`).join('')}</div>`;
   h += promiseBarHTML(d);
   h += valoChipHTML(d);
+  h += '</div><div class="tdc-r">';
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
+  h += '</div></div>';
   return h;
 }
 // 夜モードの状態（2027-01-02）：done 締め済み／due 寝る時刻の2時間前から／over 寝る時刻を過ぎた／open まだ（昼間）

@@ -155,3 +155,46 @@ async function boot() {
   setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 1)))(() => loadGalaxy()), 5000);
 }
 boot();
+// 右クリックのメニュー（マウスのときだけ。PC画面の枠のメニューと同じ形）：タスク・メモ・ノートの行
+const CM = { el: null };
+function cmClose() { if (CM.el) { CM.el.remove(); CM.el = null; } }
+function cmOpen(x, y, items) {
+  cmClose(); const el = document.createElement('div'); el.className = 'cm'; el.setAttribute('role', 'menu');
+  el.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button type="button" role="menuitem" data-i="${i}" class="${it.danger ? 'danger' : ''}">${esc(it.label)}${it.key ? `<span class="cm-k">${esc(it.key)}</span>` : ''}</button>`).join('');
+  document.body.appendChild(el); CM.el = el;
+  const r = el.getBoundingClientRect(); el.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; el.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+  el.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; const it = items[+b.dataset.i]; cmClose(); it.run(); });
+  const f = el.querySelector('button'); if (f) f.focus({ preventScroll: true });
+}
+document.addEventListener('contextmenu', e => {
+  if (!matchMedia('(pointer:fine)').matches || !S.ready) return;
+  if (e.target.closest('input,textarea,[contenteditable="true"]')) return;
+  const arg = (row, act) => { const b = row.querySelector(`[data-act="${act}"]`); return b && b.dataset.arg; };
+  let items = null;
+  const task = e.target.closest('li.task');
+  if (task) {
+    const id = arg(task, 'taskOpen'); const t = id && S.tasks[id]; if (!t) return;
+    items = [{ label: S.openTask === id ? '閉じる' : '開く', run: () => A.taskOpen(id) }];
+    if (t.status === 'open') items.push({ label: '完了', run: () => A.taskDone(id) }, { label: '保留箱へ', run: () => A.taskHold(id) });
+    else if (t.status === 'held') items.push({ label: 'やることに戻す', run: () => A.taskRestore(id) });
+    else if (t.status === 'done') items.push({ label: '未完了に戻す', run: () => A.taskUndo(id) });
+    items.push('-', { label: '削除', danger: true, run: () => A.taskDelete(id) });
+  }
+  const memo = !items && e.target.closest('li.memo:not(.editing)');
+  if (memo) {
+    const id = arg(memo, 'memoFav') || arg(memo, 'memoMenu'); const m = id && S.memos[id]; if (!m) return;
+    items = [{ label: m.fav ? 'お気に入り解除' : 'お気に入り', run: () => A.memoFav(id) }, { label: '直す', run: () => A.memoEdit(id) }, { label: 'タスクにする', run: () => A.memoToTask(id) }, { label: 'ノートにする', run: () => A.memoToNote(id) }, '-', { label: '削除', danger: true, run: () => A.memoDelete(id) }];
+  }
+  const nrow = !items && e.target.closest('[data-act="noteOpen"][data-arg]');
+  if (nrow) {
+    const id = nrow.dataset.arg; const n = S.notes[id]; if (!n || n.deletedAt) return;
+    items = [{ label: '開く', run: () => A.noteOpen(id) }];
+    if (EMBED) items.push({ label: '新しいタブで開く', key: 'Ctrl+クリック', run: () => toDesk({ type: 'open', item: 'note:' + id }) }, { label: '右に分割', key: 'Ctrl+Shift+クリック', run: () => toDesk({ type: 'open', item: 'note:' + id, split: true }) });
+    items.push({ label: n.fav ? 'お気に入り解除' : 'お気に入り', run: () => A.noteFav(id) }, '-', { label: 'ゴミ箱へ', danger: true, run: () => A.noteTrash(id) });
+  }
+  if (!items) return;
+  e.preventDefault(); cmOpen(e.clientX, e.clientY, items);
+});
+document.addEventListener('pointerdown', e => { if (CM.el && !CM.el.contains(e.target)) cmClose(); }, true);
+document.addEventListener('keydown', e => { if (CM.el && e.key === 'Escape') { e.stopPropagation(); cmClose(); } }, true);
+addEventListener('scroll', cmClose, true); addEventListener('blur', cmClose);

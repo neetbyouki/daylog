@@ -18,6 +18,7 @@ async function open(b, frames, { vw = 1200, vh = 800, top = false } = {}) {
   for (const [c, id, d] of seedDocs()) put(c, id, d);
   put('notes', 'nA', { id: 'nA', title: '建築のアイデア', html: '<div>建築のアイデア</div><div>城</div>', text: '建築のアイデア\n城', createdAt: 1, updatedAt: 2 });
   put('memos', 'm1', { id: 'm1', text: '牛乳を買う', createdAt: 3 });
+  put('tasks', 'tA', { id: 'tA', title: '台本を書く', status: 'open', createdAt: 4, steps: [] });
   const api = req => {
     if (req.a === 'load') return [...docs.values()];
     if (req.a === 'since') return [...docs.values()].filter(r => r.u >= req.since);
@@ -58,6 +59,14 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     check('メモのパネル：ひとことだけ（書く欄あり）', !!(await m.$('#memo-text')) && /牛乳を買う/.test(await m.textContent('main')) && !/建築のアイデア/.test(await m.textContent('main')));
     let it = await items(p);
     check('PC画面に view:notes と view:memos を知らせる', it.includes('view:notes') && it.includes('view:memos'), it);
+    await n.click('[data-act="noteOpen"][data-arg="nA"]', { button: 'right' }); await p.waitForTimeout(200);
+    check('ノートの行を右クリック → メニュー（新しいタブで開く・右に分割・ゴミ箱へ）', /新しいタブで開く/.test(await n.textContent('.cm')) && /右に分割/.test(await n.textContent('.cm')) && /ゴミ箱へ/.test(await n.textContent('.cm')));
+    await n.click('.cm button:has-text("新しいタブで開く")'); await p.waitForTimeout(200);
+    check('「新しいタブで開く」で PC画面に note:nA を開かせる', await p.evaluate(() => window.got.some(m => m && m.type === 'open' && m.item === 'note:nA')) && !(await n.$('.cm')));
+    await m.click('li.memo', { button: 'right' }); await p.waitForTimeout(200);
+    check('メモの行を右クリック → タスクにする・削除', /タスクにする/.test(await m.textContent('.cm')) && /削除/.test(await m.textContent('.cm')));
+    await m.press('body', 'Escape'); await p.waitForTimeout(100);
+    check('Esc でメニューが閉じる', !(await m.$('.cm')));
     await n.click('[data-act="noteOpen"][data-arg="nA"]'); await p.waitForTimeout(400);
     check('ノートを開くと note:nA', (await items(p)).pop() === 'note:nA');
     await n.click('.ne-back'); await p.waitForTimeout(300);
@@ -84,11 +93,24 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     await k.click('[data-act="timerPause"]'); await p.waitForTimeout(500);
     check('片方で一時停止すると、もう片方も一時停止', (await t.textContent('#tm-state')).includes('一時停止'), await t.textContent('#tm-state'));
     await k.click('[data-act="timerClose"]'); await p.waitForTimeout(200);
+    await k.click('li.task .title', { button: 'right' }); await p.waitForTimeout(200);
+    check('タスクの行を右クリック → 完了・保留箱へ・削除', /完了/.test(await k.textContent('.cm')) && /保留箱へ/.test(await k.textContent('.cm')));
+    await k.click('.cm button:has-text("保留箱へ")'); await p.waitForTimeout(400);
+    check('メニューの「保留箱へ」で保留箱に入る', /保留箱（1）/.test(await k.textContent('main')));
     check('タスクのパネルのタイマーは閉じられる', !(await k.$('.overlay.tm')));
     await p.screenshot({ path: path.join(__dirname, '.out', 'panels-timer.png') });
     await p.evaluate(() => document.getElementById('f0').contentWindow.postMessage({ src: 'daylog-desk', type: 'err', kind: 'desk:error', msg: 'PC画面のエラー（テスト）', stack: '' }, location.origin)); await p.waitForTimeout(300);
     check('PC画面から渡されたエラーをエラーの記録に入れる', (await t.evaluate(() => localStorage.getItem('daylog-errq') || '')).includes('PC画面のエラー（テスト）'));
     check('ページのエラーなし（タイマー）', errs.length === 0, errs);
+    await ctx.close();
+  }
+  // 広い今日のパネル：2列
+  {
+    const { p, ctx, errs, fr } = await open(b, ['?embed=today'], { vw: 1300 });
+    const t = fr('?embed=today'); await p.waitForTimeout(300);
+    check('広い今日のパネルは2列（左：輪／右：今日の流れ）', await t.evaluate(() => getComputedStyle(document.querySelector('.tdc')).display === 'grid' && document.querySelector('.tdc-r').getBoundingClientRect().left > document.querySelector('.tdc-l').getBoundingClientRect().right));
+    await p.screenshot({ path: path.join(__dirname, '.out', 'panels-today-2col.png') });
+    check('ページのエラーなし（今日の2列）', errs.length === 0, errs);
     await ctx.close();
   }
   // 広いノートのパネル：右に情報の列（バックリンク・リンク・情報）
@@ -107,6 +129,7 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     await p.click('.nav [data-act="go"][data-arg="memos"]'); await p.waitForTimeout(300);
     check('スマホのメモはひとこと／ノートの切りかえあり', !!(await p.$('.mtabs')));
     check('スマホは html.embed なし', !(await p.evaluate(() => document.documentElement.classList.contains('embed'))));
+    check('スマホの今日は1列のまま', await p.evaluate(() => { const e = document.querySelector('.tdc'); return !e || getComputedStyle(e).display === 'block'; }));
     await p.click('.nav [data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(300);
     check('タスクの目標は保留箱の下', await p.evaluate(() => { const f = document.querySelector('details[data-fold="foldHeld"]'), g = document.querySelector('.card.goals'); return !!f && !!g && !!(f.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }));
     await p.click('.t-dense'); await p.waitForTimeout(300);
