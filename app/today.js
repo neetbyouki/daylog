@@ -72,8 +72,6 @@ function todayView() {
   h += valoChipHTML(d);
   h += timelineHTML(d);
   const cl = claudeCard(d); if (cl) h += `<div class="stack today-cl">${cl}</div>`;
-  // PCで広く開いたとき：右にタスクを並べる（今日の流れを見ながら、タスクを足す・終える）
-  if (todayWide()) return `<div class="t2-grid"><div class="t2-main">${h}</div><aside class="t2-side" aria-label="タスク">${tasksView({ side: true })}</aside></div>`;
   return h;
 }
 // 夜モードの状態（2027-01-02）：done 締め済み／due 寝る時刻の2時間前から／over 寝る時刻を過ぎた／open まだ（昼間）

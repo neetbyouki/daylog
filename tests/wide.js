@@ -1,4 +1,4 @@
-// PCで広く開いたとき（2026-12-25）：今日の画面の右にタスク。狭いときは今まで通り。組み直しのカードは出さない
+// PCで広く開いたとき：今日の画面はスマホと同じ1列（2026-12-25 に入れた右のタスクは 2027-01-02 に消した）。組み直しのカードは出さない
 const { chromium } = require('playwright');
 const fs = require('fs'); const vm = require('vm');
 const { D, Y, at, seedDocs } = require('./common');
@@ -49,25 +49,15 @@ async function open(b, { time, seed, vw = 420, vh = 1100 }) {
     put('tasks', 'k1', { id: 'k1', title: '見積もりを送る', status: 'open', weight: 'light', createdAt: 1 });
     put('tasks', 'k2', { id: 'k2', title: '建築の続き', status: 'open', weight: 'heavy', createdAt: 2 });
   };
-  // ── PCの全画面
+  // ── PCの全画面（2027-01-02：右にタスクを並べる機能は持ち主の希望で消した）
   {
-    const { p, ctx, docs, errs } = await open(b, { time: at(D, 15, 0), seed, vw: 1920, vh: 1040 });
-    check('広いときは今日の流れとタスクを横に並べる', !!(await p.$('.t2-grid .t2-main ul.flow')) && !!(await p.$('.t2-grid .t2-side ul.tasks')));
-    const side = await p.$eval('.t2-side', e => e.innerText);
-    check('右にタスクが出る', /見積もりを送る/.test(side) && /建築の続き/.test(side) && /やること 2 件/.test(side), side.slice(0, 200));
-    check('右には目標の欄を出さない', !(await p.$('.t2-side .goals')));
-    const box = await p.evaluate(() => { const a = document.querySelector('.t2-main').getBoundingClientRect(), s = document.querySelector('.t2-side').getBoundingClientRect(), c = document.querySelector('#app-comp .in').getBoundingClientRect(); return { a: [a.left, a.width], s: [s.left, s.width], c: [c.left, c.width] }; });
-    check('左右に並ぶ（右の欄が十分広い）', box.s[0] > box.a[0] + box.a[1] && box.s[1] >= 360, box);
-    check('書く欄は左の列にそろう', Math.abs(box.c[0] - box.a[0]) <= 12 && box.c[0] + box.c[1] <= box.s[0], box);
+    const { p, ctx, errs } = await open(b, { time: at(D, 15, 0), seed, vw: 1920, vh: 1040 });
+    check('広くても今日の画面にタスクを並べない', !(await p.$('.t2-grid')) && !(await p.$('.t2-side')) && !(await p.$('ul.tasks')) && !!(await p.$('ul.flow')));
+    check('広くても今日の画面は1列', !(await p.$('.frame.t2')));
     check('組み直しのカードは出さない（14時に起きた日でも）', !/組み直し|短縮版/.test(await p.evaluate(() => document.body.innerText)));
-    await p.fill('.t2-side #task-title', 'メールを返す'); await p.click('.t2-side [data-act="taskAdd"]'); await p.waitForTimeout(400);
-    check('右の欄からタスクを足せる', [...docs.values()].some(r => r.c === 'tasks' && r.data.title === 'メールを返す') && /メールを返す/.test(await p.$eval('.t2-side', e => e.innerText)));
     await p.screenshot({ path: 'wide-today.png' });
-    await p.click('.t2-side [data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(400);
-    check('タスクの画面はいつも通り（目標の欄あり・並べない）', !(await p.$('.t2-grid')) && !!(await p.$('.goals')));
-    await p.click('[data-act="go"][data-arg="today"]'); await p.waitForTimeout(300);
-    await p.setViewportSize({ width: 1100, height: 900 }); await p.waitForTimeout(500);
-    check('窓を狭くすると1列に戻る', !(await p.$('.t2-grid')) && !!(await p.$('ul.flow')));
+    await p.click('[data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(400);
+    check('タスクの画面はいつも通り（目標の欄あり）', !!(await p.$('ul.tasks')) && !!(await p.$('.goals')));
     check('画面のエラーなし', !errs.length, errs);
     await ctx.close();
   }

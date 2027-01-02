@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+  <radialGradient id="bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#1b2030"/><stop offset="1" stop-color="#000"/></radialGradient>
+  <radialGradient id="pl" cx="36%" cy="30%" r="80%"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#e6eefb"/><stop offset="1" stop-color="#8fb2e6"/></radialGradient>
+  <radialGradient id="rim" cx="50%" cy="50%" r="50%"><stop offset=".86" stop-color="#4ea1ff" stop-opacity="0"/><stop offset="1" stop-color="#4ea1ff" stop-opacity=".55"/></radialGradient>
+  <linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="74" y1="0" x2="438" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#cfe4ff"/><stop offset="1" stop-color="#4ea1ff"/></linearGradient>
+  <linearGradient id="bk" gradientUnits="userSpaceOnUse" x1="74" y1="0" x2="438" y2="0"><stop offset="0" stop-color="#4a5670"/><stop offset=".5" stop-color="#2c3650"/><stop offset="1" stop-color="#2f4f80"/></linearGradient>
+  <clipPath id="lo"><rect x="-400" y="262" width="1300" height="700" transform="rotate(-18 256 262)"/></clipPath>
+  <clipPath id="up"><rect x="-400" y="-438" width="1300" height="700" transform="rotate(-18 256 262)"/></clipPath>
+  <filter id="gl" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="9" result="b"/><feFlood flood-color="#4ea1ff" flood-opacity=".9"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="pg" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="22" result="b"/><feFlood flood-color="#4ea1ff" flood-opacity=".35"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g clip-path="url(#up)"><ellipse cx="256" cy="262" rx="182" ry="48" transform="rotate(-18 256 262)" fill="none" stroke="url(#bk)" stroke-width="16" /></g>
+  <circle cx="256" cy="262" r="96" fill="url(#pl)" filter="url(#pg)"/>
+  <circle cx="256" cy="262" r="96" fill="url(#rim)"/>
+  <g clip-path="url(#lo)"><ellipse cx="256" cy="262" rx="182" ry="48" transform="rotate(-18 256 262)" fill="none" stroke="#0b0e16" stroke-width="32" /></g>
+  <g filter="url(#gl)"><g clip-path="url(#lo)"><ellipse cx="256" cy="262" rx="182" ry="48" transform="rotate(-18 256 262)" fill="none" stroke="url(#rg)" stroke-width="20" /></g></g></svg>

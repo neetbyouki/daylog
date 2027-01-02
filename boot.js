@@ -5,7 +5,7 @@ import './store.js?v=2026-11-22b';
 const SUPABASE_URL = 'https://etsuxjcrnyoevrasdhde.supabase.co';
 // 公開してよい鍵（データは行ごとの権限で本人だけが読み書きできる）
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0c3V4amNybnlvZXZyYXNkaGRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNDM5OTQsImV4cCI6MjEwOTkxOTk5NH0.ae7iJE6mtN0-wEbiEAaPS5A7j7n3Y_zd-qRVREoBJ9o';
-const VERSION = '2027-01-02m';
+const VERSION = '2027-01-02n';
 const GCAL = 'Google Calendar', HOST = 'host:Daylog_PC';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
 
@@ -280,7 +280,11 @@ async function start() {
   try { ({ data: { session } } = await sb.auth.getSession()); } catch (e) { console.warn(e); }
   if (!session && navigator.onLine === false) session = storedSession();
   if (!session) { showLogin(); return; }
-  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+  // ログインの戻りで付いた印（?code= や #access_token= など）だけ消す。PC画面のパネルの ?embed=・&note= は残す（消すと中身が「今日」になる）
+  { const u = new URL(location.href); let ch = false;
+    for (const k of ['code', 'state', 'error', 'error_code', 'error_description']) if (u.searchParams.has(k)) { u.searchParams.delete(k); ch = true; }
+    if (/access_token|refresh_token|error/.test(u.hash)) { u.hash = ''; ch = true; }
+    if (ch) history.replaceState(null, '', u.pathname + u.search + u.hash); }
   // ログインした直後だけ、Googleカレンダーの更新用の鍵がもらえる → サーバーに預ける
   let gcalLinked = null;
   if (session.provider_refresh_token) {

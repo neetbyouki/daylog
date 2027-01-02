@@ -367,9 +367,6 @@ let raf = 0, composing = false, compAt = 0; const last = { main: '', over: '', t
    ・端末の「視差効果を減らす」か、設定の「画面の動き：控えめ」では動かさない */
 const MOTION_KEY = 'daylog-motion';
 const reduceMQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-// PCで広く開いたとき（全画面など）：今日の画面の右にタスクを並べる（画面の大きさが変わると main.js の resize で描き直す）
-const wideMQ = typeof matchMedia === 'function' ? matchMedia('(min-width: 1280px)') : null;
-const todayWide = () => S.view === 'today' && !!(wideMQ && wideMQ.matches);
 const motionCalm = () => { try { if (localStorage.getItem(MOTION_KEY) === 'calm') return true; } catch (_) {} return !!(reduceMQ && reduceMQ.matches); };
 // 軽い振動（Android の Chrome など。iPhone の Safari は出せない）。画面の動きが「控えめ」のときは出さない
 const haptic = (ms = 8) => { try { if (!motionCalm() && navigator.vibrate) navigator.vibrate(ms); } catch (_) {} };
@@ -481,7 +478,7 @@ function paintNow() {
   const slides = slidePrep(), kind = vtKind; vtKind = null;
   const main = mainHTML(), over = overHTML(), t = toastHTML();
   const showComp = S.ready && !S.fatal && S.view === 'today';
-  $('#app-comp').hidden = !showComp; $('#app-comp').classList.toggle('t2', showComp && todayWide());
+  $('#app-comp').hidden = !showComp;
   if (showComp) { const c = composerToolsHTML(); if (c !== last.comp) { $('#comp-tools').innerHTML = c; last.comp = c; } }
   let changedMain = false;
   const wkOld = $('#wk-scroll'); const wkPrev = wkOld ? { top: wkOld.scrollTop, key: wkOld.dataset.key } : null;
@@ -517,7 +514,7 @@ function mainHTML() {
   if (!S.ready) return `<div class="center-msg"><h1>Daylog</h1><p class="thinking">読み込み中</p></div>`;
   const views = { today: todayView, cal: calView, tasks: tasksView, memos: memosView, goals: tasksView, sky: skyView, review: skyView, settings: settingsView };
   const body = (views[S.view] || todayView)();
-  return `<div class="frame ${S.view === 'today' ? 'has-composer' : ''}${todayWide() ? ' t2' : ''}">${EMBED ? '' : navHTML()}<main class="main">${body}</main></div>`;
+  return `<div class="frame ${S.view === 'today' ? 'has-composer' : ''}">${EMBED ? '' : navHTML()}<main class="main">${body}</main></div>`;
 }
 function navTaskDot() { const d = today(); return openTasks().some(t => t.deadline && diffDays(d, t.deadline) <= 1); }
 // 線のアイコン（新しい見た目で使う）
