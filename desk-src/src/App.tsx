@@ -165,7 +165,7 @@ export function App() {
 
   const shown = new Map(ls.filter(l => l.active).map(l => [l.active as string, l.id]));
   return (
-    <div className="shell" style={{ ['--side' as string]: (ui.sideOpen ? ui.sideW : 64) + 'px' }}>
+    <div className="shell" style={{ ['--side' as string]: (ui.sideOpen ? ui.sideW : 48) + 'px' }}>
       <Sidebar desk={desk} dispatch={dispatch} open={ui.sideOpen} width={ui.sideW} onToggle={toggleSide} onWidth={onWidth} onMenu={setMenu} />
       <main className="work">
         <div className="stage" ref={stage}>

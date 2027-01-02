@@ -212,6 +212,7 @@ const NE = (() => {
       <div class="ne-body" id="ne-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="ノートの本文" ></div>
       <div class="ne-bl" hidden></div>
       <div class="ne-lk" role="listbox" aria-label="リンクするノート" hidden></div>
+      <aside class="ne-side" aria-label="ノートの情報"></aside>
       <input type="file" accept="image/*" multiple hidden class="ne-file">`;
     const body = el.querySelector('.ne-body');
     // 書式ボタン：押しても本文の選択が外れないよう、押した瞬間の動きを止める
@@ -245,6 +246,7 @@ const NE = (() => {
     };
     body.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-note]'); if (!a || !body.contains(a)) return; e.preventDefault(); go(a.dataset.note, e); });
     el.querySelector('.ne-bl').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b) go(b.dataset.note, e); });
+    el.querySelector('.ne-side').addEventListener('click', e => { const b = e.target.closest('[data-note]'); if (b) go(b.dataset.note, e); });
     const lk = el.querySelector('.ne-lk');
     lk.addEventListener('pointerdown', e => e.preventDefault()); // 押しても本文のカーソルを動かさない
     lk.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) lkPick(Number(b.dataset.i)); });
@@ -329,6 +331,20 @@ const NE = (() => {
       a.title = dead ? '削除済みのノート' : '';
       if (!dead && n.title && a.textContent !== n.title) a.textContent = n.title;
     });
+  }
+  // 右の情報の列（PC画面のパネルで広いときだけ CSS で出す）：バックリンク・リンク・作成・更新・文字数・フォルダ
+  function side() {
+    const box = E.el && E.el.querySelector('.ne-side'); const n = S.notes[E.id]; if (!box || !n) return;
+    const pat = `data-note="${E.id}"`; const live = liveNotes();
+    const back = live.filter(x => x.id !== E.id && String(x.html || '').includes(pat)).sort(byFavNew);
+    const outIds = [...new Set([...String(n.html || '').matchAll(/data-note="([^"]+)"/g)].map(m => m[1]))];
+    const out = outIds.map(id => S.notes[id]).filter(x => x && !x.deletedAt && x.id !== E.id);
+    const row = x => `<button type="button" class="ne-sd-r" data-note="${x.id}">${lu('file-text', 14)}<span>${esc(x.title || '無題')}</span></button>`;
+    const d = t => t ? new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+    const chars = String(n.text || '').replace(/\s/g, '').length;
+    box.innerHTML = `<div class="ne-sd-h">バックリンク<span>${back.length}</span></div>${back.map(row).join('') || '<div class="ne-sd-none">なし</div>'}`
+      + `<div class="ne-sd-h">リンク<span>${out.length}</span></div>${out.map(row).join('') || '<div class="ne-sd-none">なし</div>'}`
+      + `<div class="ne-sd-h">情報</div><dl class="ne-sd-kv"><dt>作成</dt><dd>${d(n.createdAt)}</dd><dt>更新</dt><dd>${d(n.updatedAt || n.createdAt)}</dd><dt>文字</dt><dd>${chars}</dd><dt>フォルダ</dt><dd>${esc(n.folder ? folderName(n.folder) || 'なし' : 'なし')}</dd></dl>`;
   }
   // このノートへリンクしているノート
   function backlinks() {
@@ -433,14 +449,14 @@ const NE = (() => {
     const n = S.notes[E.id];
     if (html === n.html) { status(''); return; }
     save({ html, text, title: (text.split('\n')[0] || '').slice(0, 80), imgs: [...new Set([...inHtml, ...[...E.imgs].filter(id => !inHtml.includes(id))])] });
-    status('保存済み'); setTimeout(() => status(''), 1500); meta();
+    status('保存済み'); setTimeout(() => status(''), 1500); meta(); side();
   }
   function top() {
     const n = S.notes[E.id]; if (!n || !E.el) return;
     const fav = E.el.querySelector('.ne-fav'), pop = n.fav ? fxc('star' + E.id, 'pop') : ''; fav.className = 'mstar ne-fav' + (n.fav ? ' on' : '') + pop; fav.innerHTML = `<span class="mi">${n.fav ? MI.star : MI.starO}</span>${pop ? BURST : ''}`; fav.setAttribute('aria-pressed', String(!!n.fav)); fav.setAttribute('aria-label', n.fav ? 'お気に入りから外す' : 'お気に入りにする');
     const from = S.nFolder && S.nFolder !== 'all' && S.nFolder !== 'trash' ? folderName(S.nFolder) : S.nFolder === 'all' ? 'すべて' : S.memoTab === 'fav' ? '★' : 'ノート';
     E.el.querySelector('.ne-fn').textContent = from || 'ノート';
-    meta(); backlinks();
+    meta(); backlinks(); side();
   }
   function meta() { const n = S.notes[E.id]; if (!n || !E.el) return; const t = n.updatedAt || n.createdAt; E.el.querySelector('.ne-meta').textContent = `${t ? new Date(t).toLocaleString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${n.folder ? '・' + folderName(n.folder) : ''}`; }
   function menu() {

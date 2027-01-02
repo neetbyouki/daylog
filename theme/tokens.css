@@ -1,0 +1,22 @@
+/* Daylog の共通の決まり（色・文字・余白・角丸・線・動き）。DESIGN.md の「4. 新しいデザインシステム」
+   ・Daylog（index.html。tools/build_theme.py が <style id="tokens"> に入れる）と PC画面の枠（desk-src。styles.css が読む）の両方が使う
+   ・部品には色の数字を書かず、ここの名前を使う。ライトテーマは :root[data-theme="light"] で中身だけ差し替える */
+:root{
+  /* 面（暗い順）・線・文字 */
+  --bg-0:#08090a; --bg-1:#0f1012; --bg-2:#16171a; --bg-3:#1d1e22; --bg-float:rgba(26,27,31,.92);
+  --bd:rgba(255,255,255,.07); --bd-2:rgba(255,255,255,.12);
+  --t-1:#e9ebef; --t-2:#a1a6b0; --t-3:#676c76;
+  /* 選択・色 */
+  --sel:#f2f3f5; --on-sel:#0a0a0c; --acc:#4d8dff; --acc-t:#8ec5ff; --acc-soft:rgba(77,141,255,.16);
+  --gold:#f2c46d; --warn:#ffb35c; --rose:#ff8f8f; --game:#f4845f;
+  /* 文字 */
+  --f-ui:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+  --f-tale:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --fs-meta:11px; --fs-small:12px; --fs-ui:13px; --fs-body:14px; --fs-text:15px; --fs-h2:17px; --fs-h1:24px;
+  /* 高さ・角丸 */
+  --h-row:30px; --h-item:34px; --h-tabs:36px; --h-bar:40px;
+  --r-1:4px; --r-2:8px; --r-3:12px; --r-pill:999px;
+  /* 浮く物の影・動き */
+  --sh-float:0 12px 32px rgba(0,0,0,.5); --blur-float:blur(16px);
+  --ease:cubic-bezier(.2,.7,.2,1); --dur:140ms;
+}

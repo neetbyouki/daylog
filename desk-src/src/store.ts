@@ -16,7 +16,7 @@ export interface Ui { sideOpen: boolean; sideW: number }
 export const DESK_KEY = 'daylog-desk-v2';
 const OLD_KEY = 'daylog-desk-v1';
 export const UI_KEY = 'daylog-desk-ui';
-export const SIDE_MIN = 200, SIDE_MAX = 400, SIDE_DEF = 248;
+export const SIDE_MIN = 200, SIDE_MAX = 400, SIDE_DEF = 232;
 export const PANEL_MIN = 0.12; // パネルの最小の割合
 const CLOSED_MAX = 20, RECENT_MAX = 30, WS_MAX = 20, NAME_MAX = 40;
 

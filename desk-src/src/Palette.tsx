@@ -42,7 +42,7 @@ export function Palette({ desk, dispatch, onClose, onToggleSide }: { desk: Desk;
   return (
     <div className="pal-bg" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="pal" role="dialog" aria-label="コマンド検索">
-        <label className="pal-q"><Search size={18} />
+        <label className="pal-q"><Search size={16} />
           <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder="検索" aria-label="検索" role="combobox" aria-expanded aria-controls="pal-list" aria-activedescendant={cmds[sel] ? 'pal-' + sel : undefined}
             onKeyDown={e => {
               if (e.key === 'Escape') { e.preventDefault(); onClose(); }

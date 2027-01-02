@@ -62,6 +62,7 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     check('ノートを開くと note:nA', (await items(p)).pop() === 'note:nA');
     await n.click('.ne-back'); await p.waitForTimeout(300);
     check('閉じると view:notes に戻る（メモにならない）', (await items(p)).pop() === 'view:notes');
+    check('パネルの中は html.embed（題は細い帯）', await n.evaluate(() => document.documentElement.classList.contains('embed') && document.querySelector('.top').getBoundingClientRect().height <= 41));
     await p.screenshot({ path: path.join(__dirname, '.out', 'panels-memo-note.png') });
     check('ページのエラーなし（メモ・ノート）', errs.length === 0, errs);
     await ctx.close();
@@ -90,12 +91,22 @@ const items = p => p.evaluate(() => window.got.filter(m => m && m.type === 'item
     check('ページのエラーなし（タイマー）', errs.length === 0, errs);
     await ctx.close();
   }
+  // 広いノートのパネル：右に情報の列（バックリンク・リンク・情報）
+  {
+    const { p, ctx, errs, fr } = await open(b, ['?embed=notes&note=nA'], { vw: 1100 });
+    const n = fr('?embed=notes&note=nA'); await p.waitForTimeout(500);
+    check('広いノートのパネルは右に情報の列', await n.isVisible('.ne-side') && /バックリンク/.test(await n.textContent('.ne-side')) && /文字/.test(await n.textContent('.ne-side')));
+    await p.screenshot({ path: path.join(__dirname, '.out', 'panels-note-side.png') });
+    check('ページのエラーなし（ノートの情報）', errs.length === 0, errs);
+    await ctx.close();
+  }
   // スマホ（iframe でない）は今まで通り
   {
     const { p, ctx } = await open(b, ['?embed=notes'], { vw: 420, top: true });
     check('iframe でなければ ?embed=notes でも今まで通り（今日・下のタブあり）', !!(await p.$('.nav')) && !(await p.$('.ne-host')));
     await p.click('.nav [data-act="go"][data-arg="memos"]'); await p.waitForTimeout(300);
     check('スマホのメモはひとこと／ノートの切りかえあり', !!(await p.$('.mtabs')));
+    check('スマホは html.embed なし', !(await p.evaluate(() => document.documentElement.classList.contains('embed'))));
     await p.click('.nav [data-act="go"][data-arg="tasks"]'); await p.waitForTimeout(300);
     check('タスクの目標は保留箱の下', await p.evaluate(() => { const f = document.querySelector('details[data-fold="foldHeld"]'), g = document.querySelector('.card.goals'); return !!f && !!g && !!(f.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }));
     await p.click('.t-dense'); await p.waitForTimeout(300);

@@ -1,0 +1,84 @@
+/* PC画面（desk/）のパネルの中で開いたとき（?embed=画面 → html.embed）だけの見た目。スマホの画面は変えない
+   ・画面の切り替えは PC画面のサイドバーとタブが持つので、下のタブ・横のレールを出さない
+   ・題は 40px の細い帯。カードは行と細い線に（DESIGN.md「5. 共通の部品」「6. 画面ごと」）
+   tools/build_theme.py が index.html の <style id="embed"> に入れる（nova のあと。同じ強さなら後ろが勝つ） */
+html.embed{--nav-h:0px}
+html.embed,html.embed body{background:var(--bg-0)}
+html.embed .nav{display:none!important}
+html.embed .frame,html.embed .frame.has-composer{padding-left:0!important}
+html.embed .composer{left:0!important}
+
+/* 題の帯 */
+html.embed .main{max-width:none;padding:0 16px 24px}
+html.embed[data-view="today"] .main,html.embed[data-view="settings"] .main{max-width:880px}
+html.embed .top{position:sticky;top:0;z-index:20;height:var(--h-bar);align-items:center;margin:0 calc(50% - 50vw) 8px;padding:0 calc(50vw - 50% + 8px) 0 calc(50vw - 50% + 16px);background:var(--bg-0);border-bottom:1px solid var(--bd)}
+html.embed .top>div:first-child{display:flex;align-items:baseline;gap:10px;min-width:0}
+html.embed .top h1{font-size:var(--fs-body);font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap;font-family:var(--f-ui)}
+html.embed .top h1 br{display:none}
+html.embed .top .sub{margin:0;font-size:var(--fs-small);color:var(--t-3);gap:8px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+html.embed .top-actions{gap:4px}
+html.embed .icon-btn{width:28px;height:28px;border-radius:var(--r-2);border-color:transparent;background:none;box-shadow:none;color:var(--t-3)}
+html.embed .icon-btn svg{width:16px;height:16px}
+html.embed .icon-btn[aria-pressed="true"]{background:var(--bg-3);border-color:transparent;color:var(--t-1)}
+@media (hover:hover){html.embed .icon-btn:hover{background:var(--bg-2);color:var(--t-1)}}
+html.embed .top .night-btn,html.embed .top .tm-btn{height:28px;padding:0 10px;border-radius:var(--r-2);font-size:var(--fs-small);box-shadow:none}
+
+/* 見出し・カード・ボタン・入力 */
+html.embed h2.sec{margin:16px 2px 4px;min-height:24px;font-size:var(--fs-meta);font-weight:500;color:var(--t-3);letter-spacing:.02em}
+html.embed .card:not(.goals):not(.clcard){border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);padding:12px}
+html.embed .card.goals,html.embed .card.clcard{border-radius:var(--r-2)}
+html.embed .btn{border-radius:var(--r-2)}
+html.embed .btn.sm{padding:3px 10px;font-size:var(--fs-small)}
+html.embed .field{border-radius:var(--r-2);background:var(--bg-1);border-color:var(--bd)}
+html.embed .empty{border:0;background:none;padding:6px 8px;margin:0;color:var(--t-3);font-size:var(--fs-small)}
+html.embed details.fold summary{font-size:var(--fs-small);color:var(--t-3);padding:6px 4px}
+
+/* タスク：カードでなく行 */
+html.embed .taskadd{border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);margin-bottom:4px;padding:2px 4px 2px 10px}
+html.embed .taskadd #task-title{height:32px;font-size:var(--fs-ui)}
+html.embed .tasks{gap:0}
+html.embed .tasks>.task{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
+html.embed .tasks.dense>.task{padding:3px 8px}
+html.embed .tasks>.task.soon{box-shadow:inset 2px 0 0 var(--warn)}
+html.embed .tasks>.task.late{box-shadow:inset 2px 0 0 var(--rose)}
+html.embed .task .head{align-items:center}
+html.embed .task .title{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px}
+html.embed .task .chips{margin:0 0 0 auto;gap:6px}
+html.embed .task .bar{margin-top:6px;height:2px}
+@media (hover:hover){html.embed .tasks>.task:hover{background:var(--bg-2)}}
+
+/* メモ：行 */
+html.embed .memos{gap:0}
+html.embed .memo{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
+@media (hover:hover){html.embed .memo:hover{background:var(--bg-2)}}
+
+/* 設定：行を低く */
+html.embed .settings .item{padding:6px 0;min-height:40px;border-color:var(--bd)}
+
+/* タイマー：背景は平ら、輪は細く、光らせない */
+html.embed .overlay.tm{background:var(--bg-0)}
+html.embed .tm-track{stroke-width:6;fill:none;stroke:var(--bg-3)}
+html.embed .tm-arc{stroke-width:6;filter:none}
+html.embed .tm-go{box-shadow:none}
+
+/* ノート：落ち着いた編集画面。道具の帯は細く、本文は読みやすい幅。広いときは右に情報の列 */
+html.embed .ne-top{height:var(--h-bar);padding:0 8px 0 12px;margin:0 -16px;border-bottom:1px solid var(--bd)}
+html.embed .ne-tools{margin:0 -16px;padding:4px 8px;background:var(--bg-0);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--bd);box-shadow:none}
+html.embed .ne-b{min-width:28px;height:28px;padding:0 6px;border-radius:var(--r-1)}
+html.embed .ne-meta{text-align:left;margin:20px 0 6px;font-size:var(--fs-small)}
+html.embed .ne-meta,html.embed .ne-body,html.embed .ne-bl{width:100%;max-width:680px;margin-inline:auto}
+html.embed .ne-body{font-size:var(--fs-text);line-height:1.75;padding-top:4px}
+html.embed .ne-body a[data-note]{color:var(--acc-t);text-decoration:none;border-bottom:1px solid color-mix(in oklab,var(--acc-t) 35%,transparent)}
+.ne-sd-h{display:flex;gap:6px;font-size:var(--fs-meta);color:var(--t-3);margin:14px 4px 4px}
+.ne-sd-h:first-child{margin-top:2px}
+.ne-sd-r{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-1);background:none;color:var(--t-2);font:inherit;font-size:var(--fs-small);text-align:left}
+.ne-sd-r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover){.ne-sd-r:hover{background:var(--bg-2);color:var(--t-1)}}
+.ne-sd-none{color:var(--t-3);padding:2px 6px}
+.ne-sd-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;padding:0 6px;color:var(--t-3)}
+.ne-sd-kv dd{margin:0;text-align:right;color:var(--t-2)}
+@media (min-width:760px){
+  html.embed .ne{margin-right:232px}
+  html.embed .ne-side{display:block;position:fixed;top:0;right:0;bottom:0;width:232px;overflow:auto;padding:12px 8px;background:var(--bg-1);border-left:1px solid var(--bd);font-size:var(--fs-small);z-index:25}
+  html.embed .ne-bl{display:none}
+}

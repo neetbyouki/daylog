@@ -1328,16 +1328,38 @@ body{padding-top:env(safe-area-inset-top,0px)}
 .login .small{font-size:12px;color:var(--fg-3);margin-top:18px}
 .boot{text-align:center;color:var(--fg-3);margin-top:30vh;font-size:13px}
 </style>
+<style id="tokens">
+/* 自動生成：theme/tokens.css → tools/build_theme.py */
+:root{
+  
+  --bg-0:#08090a; --bg-1:#0f1012; --bg-2:#16171a; --bg-3:#1d1e22; --bg-float:rgba(26,27,31,.92);
+  --bd:rgba(255,255,255,.07); --bd-2:rgba(255,255,255,.12);
+  --t-1:#e9ebef; --t-2:#a1a6b0; --t-3:#676c76;
+  
+  --sel:#f2f3f5; --on-sel:#0a0a0c; --acc:#4d8dff; --acc-t:#8ec5ff; --acc-soft:rgba(77,141,255,.16);
+  --gold:#f2c46d; --warn:#ffb35c; --rose:#ff8f8f; --game:#f4845f;
+  
+  --f-ui:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+  --f-tale:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --fs-meta:11px; --fs-small:12px; --fs-ui:13px; --fs-body:14px; --fs-text:15px; --fs-h2:17px; --fs-h1:24px;
+  
+  --h-row:30px; --h-item:34px; --h-tabs:36px; --h-bar:40px;
+  --r-1:4px; --r-2:8px; --r-3:12px; --r-pill:999px;
+  
+  --sh-float:0 12px 32px rgba(0,0,0,.5); --blur-float:blur(16px);
+  --ease:cubic-bezier(.2,.7,.2,1); --dur:140ms;
+}
+</style>
 <style id="nova">
 /* 自動生成：theme/nova.css → tools/build_theme.py */
-html:not(.classic){--ink:#000; --sky:#0c0d10; --panel:#111316; --panel-2:#181a1f; --line:#1f2227; --line-2:#2a2d34;
-  --fg:#f2f4f8; --fg-2:#a4aab6; --fg-3:#6a707c;
-  --acc:#4d8dff; --acc-text:#8ec5ff; --acc-soft:rgba(77,141,255,.16);
+html:not(.classic){--ink:#000; --sky:var(--bg-1); --panel:var(--bg-1); --panel-2:var(--bg-2); --line:#1f2227; --line-2:#2a2d34;
+  --fg:var(--t-1); --fg-2:var(--t-2); --fg-3:var(--t-3);
+  --acc-text:var(--acc-t);
   --lav:#4d8dff; --blue:#8ec5ff; --mint:#8ec5ff; --good:#8ec5ff;
-  --gold:#f2c46d; --rose:#ff8f8f; --warn:#ffb35c; --game:#f4845f; --main:#e39ad0;
+  --main:#e39ad0;
   --mood:#4d8dff; --body:#a4aab6; --star:#f2f4f8;
   --m0:#0f1218; --m1:#132241; --m2:#193468; --m3:#2350a8; --m4:#3b78ec; --m5:#9bcbff;
-  --f-body:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;
+  --f-body:var(--f-ui);
   --f-disp:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
   --f-mono:"Google Sans Flex","Figtree","Zen Kaku Gothic New",sans-serif;
   --f-tale:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
@@ -1367,7 +1389,6 @@ html:not(.classic) .nav{left:max(16px,env(safe-area-inset-left,0px));right:max(1
 html:not(.classic) .nav button{font-size:11px;gap:4px;color:var(--fg-3);letter-spacing:0}
 html:not(.classic) .nav button .g{display:none}
 html:not(.classic) .icon-btn .gi{display:block}
-html:not(.classic) .icon-btn .ico-classic{display:none}
 html:not(.classic) .nav button .gi{display:block;width:48px;height:28px;padding:2px 12px;border-radius:999px;transition:background .2s,color .2s}
 html:not(.classic) .nav button[aria-current="page"]{color:var(--fg)}
 html:not(.classic) .nav button[aria-current="page"] .gi{background:var(--acc-soft);color:var(--acc-text)}
@@ -1526,13 +1547,90 @@ html:not(.classic) .tasks.dense{gap:4px}
 html:not(.classic) .tasks.dense>.task{padding:8px 12px;border-radius:8px;box-shadow:none}
 html:not(.classic) .tasks.dense .task .head{align-items:center}
 html:not(.classic) .tasks.dense .task .chips{margin-top:2px;gap:4px}
+html:not(.classic) .ne-side{display:none}
 </style>
 <style id="embed">
-/* PC画面（desk/）のパネルの中で開いたとき（?embed=画面）。画面の切り替えは PC画面のサイドバーとタブが持つので、下のタブ・横のレールを出さない */
+/* 自動生成：theme/embed.css → tools/build_theme.py */
 html.embed{--nav-h:0px}
+html.embed,html.embed body{background:var(--bg-0)}
 html.embed .nav{display:none!important}
 html.embed .frame,html.embed .frame.has-composer{padding-left:0!important}
 html.embed .composer{left:0!important}
+
+
+html.embed .main{max-width:none;padding:0 16px 24px}
+html.embed[data-view="today"] .main,html.embed[data-view="settings"] .main{max-width:880px}
+html.embed .top{position:sticky;top:0;z-index:20;height:var(--h-bar);align-items:center;margin:0 calc(50% - 50vw) 8px;padding:0 calc(50vw - 50% + 8px) 0 calc(50vw - 50% + 16px);background:var(--bg-0);border-bottom:1px solid var(--bd)}
+html.embed .top>div:first-child{display:flex;align-items:baseline;gap:10px;min-width:0}
+html.embed .top h1{font-size:var(--fs-body);font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap;font-family:var(--f-ui)}
+html.embed .top h1 br{display:none}
+html.embed .top .sub{margin:0;font-size:var(--fs-small);color:var(--t-3);gap:8px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+html.embed .top-actions{gap:4px}
+html.embed .icon-btn{width:28px;height:28px;border-radius:var(--r-2);border-color:transparent;background:none;box-shadow:none;color:var(--t-3)}
+html.embed .icon-btn svg{width:16px;height:16px}
+html.embed .icon-btn[aria-pressed="true"]{background:var(--bg-3);border-color:transparent;color:var(--t-1)}
+@media (hover:hover){html.embed .icon-btn:hover{background:var(--bg-2);color:var(--t-1)}}
+html.embed .top .night-btn,html.embed .top .tm-btn{height:28px;padding:0 10px;border-radius:var(--r-2);font-size:var(--fs-small);box-shadow:none}
+
+
+html.embed h2.sec{margin:16px 2px 4px;min-height:24px;font-size:var(--fs-meta);font-weight:500;color:var(--t-3);letter-spacing:.02em}
+html.embed .card:not(.goals):not(.clcard){border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);padding:12px}
+html.embed .card.goals,html.embed .card.clcard{border-radius:var(--r-2)}
+html.embed .btn{border-radius:var(--r-2)}
+html.embed .btn.sm{padding:3px 10px;font-size:var(--fs-small)}
+html.embed .field{border-radius:var(--r-2);background:var(--bg-1);border-color:var(--bd)}
+html.embed .empty{border:0;background:none;padding:6px 8px;margin:0;color:var(--t-3);font-size:var(--fs-small)}
+html.embed details.fold summary{font-size:var(--fs-small);color:var(--t-3);padding:6px 4px}
+
+
+html.embed .taskadd{border-radius:var(--r-2);box-shadow:none;background:var(--bg-1);border-color:var(--bd);margin-bottom:4px;padding:2px 4px 2px 10px}
+html.embed .taskadd #task-title{height:32px;font-size:var(--fs-ui)}
+html.embed .tasks{gap:0}
+html.embed .tasks>.task{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
+html.embed .tasks.dense>.task{padding:3px 8px}
+html.embed .tasks>.task.soon{box-shadow:inset 2px 0 0 var(--warn)}
+html.embed .tasks>.task.late{box-shadow:inset 2px 0 0 var(--rose)}
+html.embed .task .head{align-items:center}
+html.embed .task .title{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px}
+html.embed .task .chips{margin:0 0 0 auto;gap:6px}
+html.embed .task .bar{margin-top:6px;height:2px}
+@media (hover:hover){html.embed .tasks>.task:hover{background:var(--bg-2)}}
+
+
+html.embed .memos{gap:0}
+html.embed .memo{background:none;border:0;border-bottom:1px solid var(--bd);border-radius:var(--r-1);box-shadow:none;padding:8px}
+@media (hover:hover){html.embed .memo:hover{background:var(--bg-2)}}
+
+
+html.embed .settings .item{padding:6px 0;min-height:40px;border-color:var(--bd)}
+
+
+html.embed .overlay.tm{background:var(--bg-0)}
+html.embed .tm-track{stroke-width:6;fill:none;stroke:var(--bg-3)}
+html.embed .tm-arc{stroke-width:6;filter:none}
+html.embed .tm-go{box-shadow:none}
+
+
+html.embed .ne-top{height:var(--h-bar);padding:0 8px 0 12px;margin:0 -16px;border-bottom:1px solid var(--bd)}
+html.embed .ne-tools{margin:0 -16px;padding:4px 8px;background:var(--bg-0);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--bd);box-shadow:none}
+html.embed .ne-b{min-width:28px;height:28px;padding:0 6px;border-radius:var(--r-1)}
+html.embed .ne-meta{text-align:left;margin:20px 0 6px;font-size:var(--fs-small)}
+html.embed .ne-meta,html.embed .ne-body,html.embed .ne-bl{width:100%;max-width:680px;margin-inline:auto}
+html.embed .ne-body{font-size:var(--fs-text);line-height:1.75;padding-top:4px}
+html.embed .ne-body a[data-note]{color:var(--acc-t);text-decoration:none;border-bottom:1px solid color-mix(in oklab,var(--acc-t) 35%,transparent)}
+.ne-sd-h{display:flex;gap:6px;font-size:var(--fs-meta);color:var(--t-3);margin:14px 4px 4px}
+.ne-sd-h:first-child{margin-top:2px}
+.ne-sd-r{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-1);background:none;color:var(--t-2);font:inherit;font-size:var(--fs-small);text-align:left}
+.ne-sd-r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover){.ne-sd-r:hover{background:var(--bg-2);color:var(--t-1)}}
+.ne-sd-none{color:var(--t-3);padding:2px 6px}
+.ne-sd-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;padding:0 6px;color:var(--t-3)}
+.ne-sd-kv dd{margin:0;text-align:right;color:var(--t-2)}
+@media (min-width:760px){
+  html.embed .ne{margin-right:232px}
+  html.embed .ne-side{display:block;position:fixed;top:0;right:0;bottom:0;width:232px;overflow:auto;padding:12px 8px;background:var(--bg-1);border-left:1px solid var(--bd);font-size:var(--fs-small);z-index:25}
+  html.embed .ne-bl{display:none}
+}
 </style>
 </head>
 <body>

@@ -54,9 +54,8 @@ const wrap = j => JSON.stringify({ result: 'Below ... <untrusted-data-u1> bounda
   console.log('old chips', await p.evaluate(() => document.querySelectorAll('.allday').length));
   await p.click('.allday-band .ad'); await p.waitForTimeout(500); console.log('sheet', (await p.evaluate(() => (document.querySelector('.sheet, [role=dialog]') || {}).innerText || 'none')).slice(0, 160).replace(/\n+/g, ' | '));
   await p.screenshot({ path: 'allday-sheet.png' });
-  await p.keyboard.press('Escape'); await p.evaluate(() => document.documentElement.classList.add('classic')); await p.waitForTimeout(200);
-  await p.screenshot({ path: 'allday-classic.png', clip: { x: 0, y: 0, width: 420, height: 300 } });
-  await p.setViewportSize({ width: 340, height: 800 }); await p.evaluate(() => document.documentElement.classList.remove('classic')); await p.waitForTimeout(300);
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 340, height: 800 }); await p.waitForTimeout(300);
   await p.screenshot({ path: 'allday-340.png', clip: { x: 0, y: 0, width: 340, height: 300 } });
   console.log('errors', errs.length ? errs : 'none');
   await b.close();

@@ -5,14 +5,15 @@
    ・余白：8px きざみ（--s1 4 / --s2 8 / --s3 16 / --s4 24 / --s5 32 / --s6 48）。角丸は 8（小さな部品）／12（行・予定）／16（カード）／24（シート）／丸（ピル）
    ・グラデーションと光は、星空の光る輪と「いま」の点だけ */
 :root{
-  --ink:#000; --sky:#0c0d10; --panel:#111316; --panel-2:#181a1f; --line:#1f2227; --line-2:#2a2d34;
-  --fg:#f2f4f8; --fg-2:#a4aab6; --fg-3:#6a707c;
-  --acc:#4d8dff; --acc-text:#8ec5ff; --acc-soft:rgba(77,141,255,.16);
+  /* 色は theme/tokens.css の名前から（2027-01-03 共通化） */
+  --ink:#000; --sky:var(--bg-1); --panel:var(--bg-1); --panel-2:var(--bg-2); --line:#1f2227; --line-2:#2a2d34;
+  --fg:var(--t-1); --fg-2:var(--t-2); --fg-3:var(--t-3);
+  --acc-text:var(--acc-t);
   --lav:#4d8dff; --blue:#8ec5ff; --mint:#8ec5ff; --good:#8ec5ff;
-  --gold:#f2c46d; --rose:#ff8f8f; --warn:#ffb35c; --game:#f4845f; --main:#e39ad0;
+  --main:#e39ad0;
   --mood:#4d8dff; --body:#a4aab6; --star:#f2f4f8;
   --m0:#0f1218; --m1:#132241; --m2:#193468; --m3:#2350a8; --m4:#3b78ec; --m5:#9bcbff;
-  --f-body:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;
+  --f-body:var(--f-ui);
   --f-disp:"Google Sans Flex","Figtree","Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
   --f-mono:"Google Sans Flex","Figtree","Zen Kaku Gothic New",sans-serif;
   --f-tale:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
@@ -47,7 +48,6 @@ body::after{content:"";position:fixed;z-index:0;pointer-events:none;top:-210px;r
 .nav button{font-size:11px;gap:4px;color:var(--fg-3);letter-spacing:0}
 .nav button .g{display:none}
 .icon-btn .gi{display:block}
-.icon-btn .ico-classic{display:none}
 .nav button .gi{display:block;width:48px;height:28px;padding:2px 12px;border-radius:999px;transition:background .2s,color .2s}
 .nav button[aria-current="page"]{color:var(--fg)}
 .nav button[aria-current="page"] .gi{background:var(--acc-soft);color:var(--acc-text)}
@@ -254,3 +254,5 @@ h2.sec{font-size:13px;color:var(--fg-2)}
 .tasks.dense>.task{padding:8px 12px;border-radius:8px;box-shadow:none}
 .tasks.dense .task .head{align-items:center}
 .tasks.dense .task .chips{margin-top:2px;gap:4px}
+/* ノートの右の情報の列は、PC画面のパネルで広いときだけ（theme/embed.css） */
+.ne-side{display:none}

@@ -86,7 +86,7 @@ const sideW = p => p.$eval('.sb', e => Math.round(e.getBoundingClientRect().widt
     check('中で画面が変わるとタブの名前も変わる', (await tabs(p)).some(t => t === '*設定'), await tabs(p));
     const w0 = await sideW(p);
     await fr.focus('body'); await fr.press('body', 'Control+b'); await p.waitForTimeout(150);
-    check('中で押した Ctrl+B でもサイドバーが閉じる', (await sideW(p)) === 64, [w0, await sideW(p)]);
+    check('中で押した Ctrl+B でもサイドバーが閉じる', (await sideW(p)) === 48, [w0, await sideW(p)]);
     await p.keyboard.press('Control+b'); await p.waitForTimeout(150);
     check('Ctrl+B でもう一度開く', (await sideW(p)) === w0);
 

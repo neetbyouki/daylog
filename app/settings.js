@@ -52,8 +52,7 @@ function settingsView() {
   const st = S.settings;
   const sw = (key, label, small) => `<div class="item"><div class="l">${label}${small ? `<small>${small}</small>` : ''}</div><button class="switch" role="switch" aria-checked="${!!st[key]}" data-act="toggleSetting" data-arg="${key}" aria-label="${label}"></button></div>`;
   let h = headerHTML('設定');
-  const look = st.look === 'classic' ? 'classic' : 'nova';
-  h += `<h2 class="sec"><span>見た目</span></h2><div class="card settings"><div class="item"><div class="l">画面の見た目</div><div class="seg" role="group" aria-label="画面の見た目"><button data-act="setLook" data-arg="nova" aria-pressed="${look === 'nova'}">新しい見た目</button><button data-act="setLook" data-arg="classic" aria-pressed="${look === 'classic'}">前の見た目</button></div></div><div class="item"><div class="l">画面の動き</div><div class="seg" role="group" aria-label="画面の動き"><button data-act="setMotion" data-arg="full" aria-pressed="${!motionCalm()}">ふつう</button><button data-act="setMotion" data-arg="calm" aria-pressed="${motionCalm()}">控えめ</button></div></div></div>`;
+  h += `<h2 class="sec"><span>見た目</span></h2><div class="card settings"><div class="item"><div class="l">画面の動き</div><div class="seg" role="group" aria-label="画面の動き"><button data-act="setMotion" data-arg="full" aria-pressed="${!motionCalm()}">ふつう</button><button data-act="setMotion" data-arg="calm" aria-pressed="${motionCalm()}">控えめ</button></div></div></div>`;
   h += `<h2 class="sec"><span>朝と夜</span></h2><div class="card settings">
     ${pushItemHTML()}
     <div class="item"><div class="l">寝る時刻${info('毎日の寝る時刻。今日だけ変えるときは、今日の流れの🌙の行の鉛筆から')}</div><input class="field" type="time" id="bed-time" value="${esc(bedSetting())}" data-onchg="setBedTime" aria-label="寝る時刻"></div>
@@ -201,7 +200,6 @@ const actExportJson = async () => {
   } finally { S.exporting = false; render(); }
 };
 A.setMotion = v => { try { if (v === 'calm') localStorage.setItem(MOTION_KEY, 'calm'); else localStorage.removeItem(MOTION_KEY); } catch (_) {} applyMotion(); render(); };
-A.setLook = v => { patchSettings({ look: v === 'classic' ? 'classic' : 'nova' }); applyLook(); };
 /* ── Daylogから直接通知（ホーム画面のDaylog・アプリ版） ── */
 S.push = { state: null, busy: false, msg: '' };
 // スマホに Daylog の通知が届くときだけ、Daylog が入れる予定から Googleカレンダーの通知を外す（2回鳴らないように）。

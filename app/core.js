@@ -412,17 +412,14 @@ document.addEventListener('compositionstart', () => { composing = true; compAt =
 document.addEventListener('compositionupdate', () => { compAt = Date.now(); });
 document.addEventListener('compositionend', () => { composing = false; render(); });
 document.addEventListener('focusout', () => { if (composing) { composing = false; render(); } });
-// 見た目：新しい（Nova）／前の見た目（classic）。開いた直後のちらつきを防ぐため端末にも覚える
+// 見た目の印（前の見た目 classic は 2027-01-03 に消した）。調子（data-mode）・画面（data-view）
 function applyLook() {
-  const classic = (S.settings && S.settings.look) === 'classic';
-  document.documentElement.classList.toggle('classic', classic);
-  try { localStorage.setItem('daylog-look', classic ? 'classic' : 'nova'); } catch (_) {}
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = classic ? '#0b0e1b' : '#000000';
+  document.documentElement.classList.remove('classic');
   const mode = S.ready ? (getDay(today()).mode || '') : '';
   if (document.documentElement.dataset.mode !== mode) document.documentElement.dataset.mode = mode;
   if (document.documentElement.dataset.view !== S.view) document.documentElement.dataset.view = S.view || '';
 }
-try { if (localStorage.getItem('daylog-look') === 'classic') document.documentElement.classList.add('classic'); } catch (_) {}
+try { localStorage.removeItem('daylog-look'); } catch (_) {}
 function paint() {
   // 日本語入力の途中では描き直さない（ただし入力が止まって4秒たったら描き直す）
   if (composing) { applyLook(); if (Date.now() - compAt < 4000) { setTimeout(render, 500); return; } composing = false; }
@@ -537,7 +534,7 @@ function navHTML() {
 }
 function headerHTML(title, sub, actions = '') {
   if (S.view !== 'tasks') sub = (sub || '') + timerChipHTML(); // タイマーが動いている間は、ほかの画面にも残り時間を小さく出す
-  return `<header class="top"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="top-actions">${dbStateHTML()}${S.view === 'tasks' ? timerChipHTML() : ''}${actions}<button class="icon-btn" data-act="toggleSettings" aria-pressed="${S.view === 'settings'}" aria-label="${S.view === 'settings' ? '設定を閉じる' : '設定'}"><svg class="gi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h3.5M11.5 12H20"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="9.5" cy="12" r="2"/></svg><svg class="ico-classic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div></header>`;
+  return `<header class="top"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="top-actions">${dbStateHTML()}${S.view === 'tasks' ? timerChipHTML() : ''}${actions}<button class="icon-btn" data-act="toggleSettings" aria-pressed="${S.view === 'settings'}" aria-label="${S.view === 'settings' ? '設定を閉じる' : '設定'}"><svg class="gi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h3.5M11.5 12H20"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="9.5" cy="12" r="2"/></svg></button></div></header>`;
 }
 
 /* 月の満ち欠け */

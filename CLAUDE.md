@@ -27,12 +27,13 @@
 - `:hover` は `@media (hover:hover){…}` の中だけに書く（スマホで色が残らないように）
 - 角の丸みは 4・8・12・16・24・999px（小さい印は 1〜3px 可）。文字の大きさは整数の px
 - 完了・約束・体調・スコアなど手応えがほしい操作は `haptic()`（Android だけ振動。控えめの設定では出ない）
+- 再設計（2027-01-03・`DESIGN.md`）：色などは `theme/tokens.css` の名前を使い、数字を書かない。面は平ら・境目は細い線・ガラスは浮く物だけ。PC のパネルの中の見た目は `theme/embed.css`（スマホは変えない）
 - 新しい見た目（theme/nova.css の「ガラス」）：面はすりガラス（`--g-bg`・`--g-bd`・`--g-hi`・`--g-sh`）、選択は白く塗った丸＋黒い文字（`--sel`・`--on-sel`）、主なボタンも白。青は「いま」・リンク・今日の輪だけ
 
 ## 作り
 | 場所 | 中身 |
 |---|---|
-| `index.html` | 見た目（CSS）と骨組み。新しい見た目の元は `theme/nova.css` → `python3 tools/build_theme.py` で反映 |
+| `index.html` | 見た目（CSS）と骨組み。見た目の元は `theme/`：`tokens.css`（共通の色・文字・角丸。PC画面の枠も読む）・`nova.css`（見た目）・`embed.css`（PC画面のパネルの中だけ＝`html.embed`）→ `python3 tools/build_theme.py` で反映。決まりは `DESIGN.md`。前の見た目（classic）は 2027-01-03 に消した |
 | `app/*.js` | 本体の部品。読む順は `app/parts.json`（core → drag → calendar → today → tasks → memos → sky → night → settings → fx → main）。全部つないで1つの関数の中で動くので、部品どうしで名前をそのまま使える。一番外ですぐ動く文は、先に読む部品の const/let しか使えない |
 | `store.js` | 記録の置き場（両方の版で共通。送る箱・端末の控え・取り直し） |
 | `boot.js` | Web版のつなぎ（ログイン・Supabase・カレンダーの中継）。`VERSION` がある |

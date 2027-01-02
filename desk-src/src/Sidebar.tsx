@@ -52,7 +52,7 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
         onClick={e => dispatch({ t: 'open', item: id, newTab: e.ctrlKey || e.metaKey })}
         onAuxClick={e => { if (e.button === 1) dispatch({ t: 'open', item: id, newTab: true }); }}
         onContextMenu={e => itemMenu(id, e, fromRecent)}>
-        <I size={18} strokeWidth={1.75} /><span className="sb-l">{it.title}</span>{open && extra}
+        <I size={16} strokeWidth={1.75} /><span className="sb-l">{it.title}</span>{open && extra}
       </button>
     );
   };
@@ -62,7 +62,7 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
       <div className="sb-head">
         {open && <span className="sb-brand">Daylog</span>}
         <button className="ib" onClick={onToggle} title={open ? 'サイドバーを閉じる（Ctrl+B）' : 'サイドバーを開く（Ctrl+B）'} aria-label={open ? 'サイドバーを閉じる' : 'サイドバーを開く'} aria-expanded={open}>
-          {open ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          {open ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
         </button>
       </div>
       <section className="sb-sec sb-ws" aria-label="スペース">
@@ -75,11 +75,11 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
         ) : (
           <button key={w.id} className={'sb-row' + (w.id === desk.cur ? ' cur' : '')} aria-current={w.id === desk.cur ? 'true' : undefined} title={open ? `Ctrl+Alt+${i + 1}` : w.name}
             onClick={() => dispatch({ t: 'wsSwitch', id: w.id })} onDoubleClick={() => open && setEditing(w.id)} onContextMenu={e => wsMenu(w.id, e)}>
-            {open ? <LayoutGrid size={18} strokeWidth={1.75} /> : <span className="sb-ws-ab">{[...w.name.trim()][0] ?? '?'}</span>}<span className="sb-l">{w.name}</span>
+            {open ? <LayoutGrid size={16} strokeWidth={1.75} /> : <span className="sb-ws-ab">{[...w.name.trim()][0] ?? '?'}</span>}<span className="sb-l">{w.name}</span>
           </button>
         ))}
       </section>
-      <nav className="sb-sec" aria-label="画面">{NAV_MAIN.map(id => row(id, undefined, false, true))}</nav>
+      <nav className="sb-sec" aria-label="画面">{open && <h2>画面</h2>}{NAV_MAIN.map(id => row(id, undefined, false, true))}</nav>
       {desk.favs.length > 0 && (
         <section className="sb-sec" aria-label="ピン留め">
           {open && <h2>ピン留め</h2>}
@@ -98,11 +98,11 @@ export function Sidebar({ desk, dispatch, open, width, onToggle, onWidth, onMenu
             {desk.recent.length > 0 && recent.length === 0 && <div className="sb-none">該当なし</div>}
           </>
         ) : (
-          desk.recent.length > 0 && <div className="sb-ico" title="最近"><History size={18} strokeWidth={1.75} /></div>
+          desk.recent.length > 0 && <div className="sb-ico" title="最近"><History size={16} strokeWidth={1.75} /></div>
         )}
       </section>
       <div className="sb-foot">{row('view:settings', undefined, false, true)}{open && desk.closed.length > 0 && (
-        <button className="sb-row" onClick={() => dispatch({ t: 'restore' })} title="Ctrl+Shift+T"><SquareArrowOutUpRight size={18} strokeWidth={1.75} /><span className="sb-l">閉じたタブを開く</span></button>
+        <button className="sb-row" onClick={() => dispatch({ t: 'restore' })} title="Ctrl+Shift+T"><SquareArrowOutUpRight size={16} strokeWidth={1.75} /><span className="sb-l">閉じたタブを開く</span></button>
       )}</div>
       {open && (
         <div className="sb-grip" role="separator" aria-orientation="vertical" aria-label="サイドバーの幅" aria-valuemin={SIDE_MIN} aria-valuemax={SIDE_MAX} aria-valuenow={width} tabIndex={0}
